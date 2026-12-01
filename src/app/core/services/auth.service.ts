@@ -148,11 +148,48 @@ export class AuthService {
     if (user) {
       this.currentUser.set(user);
       void this.loadCompanyLogo(user.CompanyID, user.UserID);
+      void this.avisarVersionSiCambio(user.UserID);
       return true;
     }
 
     this.currentUser.set(null);
     return false;
+  }
+
+  /**
+   * Le dice al servidor con qué versión se abrió la web, si cambió.
+   *
+   * La versión de cada usuario (la que se ve en Module) solo se registraba al
+   * iniciar sesión: quien seguía con la sesión abierta tras publicarse una web
+   * nueva aparecía con la vieja (pedido del 1-dic-2026). Se avisa una vez por
+   * versión y por usuario (`POST /miVersion`); si falla, la próxima apertura lo
+   * vuelve a intentar.
+   */
+  private async avisarVersionSiCambio(userId: string | number): Promise<void> {
+    const marca = `${userId}|${environment.appVersion}`;
+    const llave = 'version_avisada';
+
+    try {
+      if (localStorage.getItem(llave) === marca) return;
+    } catch {
+      return;
+    }
+
+    try {
+      const res = await firstValueFrom(
+        this.api.post<{ status?: boolean }>('/miVersion', {
+          UserID: userId,
+          appversion: environment.appVersion,
+          platform: 'web',
+          osversion: this.device.getDeviceInfo().description,
+          deviceid: this.device.getDeviceId(),
+        }),
+      );
+
+      if (res?.status) localStorage.setItem(llave, marca);
+    } catch {
+      // Sin red o sin servidor nuevo: se intenta en la próxima apertura.
+    }
   }
 
   /**
