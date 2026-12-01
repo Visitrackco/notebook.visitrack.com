@@ -276,6 +276,9 @@ export class FieldHostComponent {
   /** `guardar-filas-incompletas` sobre esta tabla. */
   readonly guardarIncompletasDelFlujo = input<boolean | null>(null);
 
+  /** El campo de foto que recibe las fotos en bloque, si el flujo lo decidió. */
+  readonly fotosMasivasDelFlujo = input<string | null>(null);
+
 
   /** El enunciado que toca enseñar: el de la regla, si lo hay. */
   readonly enunciado = computed(() => {

@@ -96,6 +96,12 @@ export interface Comportamiento {
    * `guardar-filas-incompletas`, sin tener que escribir una regla.
    */
   guardarIncompletas?: boolean;
+
+  /**
+   * Fotos de la galería en bloque, una fila por foto: el `id` del campo de
+   * foto de la tabla que recibe cada imagen (1-dic-2026). Ver Module.
+   */
+  fotosMasivas?: string;
 }
 
 export interface Punto {
@@ -2699,6 +2705,12 @@ export interface EstadoCampo {
    * `guardar-filas-incompletas`. Ver [agregar].
    */
   guardarIncompletas?: boolean;
+
+  /**
+   * Fotos de la galería en bloque, una fila por foto: el `id` del campo de
+   * foto de la tabla que recibe cada imagen (1-dic-2026). Ver Module.
+   */
+  fotosMasivas?: string;
 }
 
 /**

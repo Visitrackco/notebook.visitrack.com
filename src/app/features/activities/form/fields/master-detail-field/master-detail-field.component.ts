@@ -202,6 +202,13 @@ export class MasterDetailFieldComponent {
   readonly eliminarDelFlujo = input<boolean | null>(null);
   /** Una regla `guardar-filas-incompletas`: la fila se guarda aunque le falten obligatorios. */
   readonly guardarIncompletasDelFlujo = input<boolean | null>(null);
+
+  /**
+   * El campo de foto que recibe las fotos de la galería en bloque, si el flujo
+   * lo decidió (comportamiento de la tabla en Module, 1-dic-2026). Con él la
+   * carga en bloque vale para cualquier compañía y formulario.
+   */
+  readonly fotosMasivasDelFlujo = input<string | null>(null);
   readonly readOnly = input(false);
   readonly invalid = input(false);
   readonly answerGuid = input('');
@@ -602,13 +609,22 @@ export class MasterDetailFieldComponent {
     const user = this.auth.currentUser();
     if (!user || this.readOnly() || !this.canAdd()) return false;
 
-    return allowsBulkPhotos(user.CompanyID, this.field().lab) && Boolean(this.photoField());
+    // El flujo la enciende en cualquier formulario; la regla vieja de las dos
+    // compañías se conserva tal cual.
+    const porFlujo = Boolean(this.fotosMasivasDelFlujo()?.trim());
+
+    return (porFlujo || allowsBulkPhotos(user.CompanyID, this.field().lab)) && Boolean(this.photoField());
   });
 
   /** El campo de fotografía del sub-formulario, que es donde va cada imagen. */
   private readonly photoField = computed(() => {
+    // El que eligió el flujo, en cualquier página; sin flujo, el primero de foto.
+    const elegido = this.fotosMasivasDelFlujo()?.trim();
+
     for (const page of this.config()?.schema ?? []) {
-      const found = page.fie.find((field) => field.fty === 'picture');
+      const found = page.fie.find((field) =>
+        elegido ? String(field.id) === elegido && field.fty === 'picture' : field.fty === 'picture',
+      );
       if (found) return found;
     }
 

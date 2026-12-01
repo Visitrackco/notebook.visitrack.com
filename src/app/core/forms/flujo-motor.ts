@@ -2352,6 +2352,11 @@ function aplicarComportamientos(
       estado.guardarIncompletas = true;
     }
 
+    // Una tabla que recibe fotos de la galería en bloque, una fila por foto.
+    if (estado.fotosMasivas === undefined && typeof c.fotosMasivas === 'string' && c.fotosMasivas.trim()) {
+      estado.fotosMasivas = c.fotosMasivas.trim();
+    }
+
     // Un campo del que al final no se decidió nada, fuera: ver `evaluar`.
     if (!Object.keys(estado).length) delete resultado.campos[id];
   }

@@ -470,7 +470,16 @@ export class AuthService {
 
       Email: text(record['Email']),
       CompanyID: Number(record['CompanyID'] ?? 0),
-      Token: text(record['Token']),
+      /*
+       * La sesión de cloud-server es `SessionToken`, no `Token`.
+       *
+       * En el teléfono `Token` es el `AccessToken` de la plataforma .NET; el que
+       * viaja en `x-token` es `SessionToken`. Tomando `Token`, el navegador
+       * quedaba con un token que el servidor no reconoce y a la primera consulta
+       * salía «Tu sesión terminó. Sesión no válida» (1-dic-2026). Un teléfono
+       * viejo que no mande `SessionToken` sigue cayendo en `Token`.
+       */
+      Token: text(record['SessionToken'], text(record['Token'])),
       DefaultLanguage: text(record['DefaultLanguage'], 'es'),
       GroupID: Number(record['GroupID'] ?? 0),
       DivisionID: Number(record['DivisionID'] ?? 0),
