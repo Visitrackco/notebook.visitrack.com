@@ -243,6 +243,8 @@ describe('MomentosDeGeocerca', () => {
       repetir: 'siempre',
       horario: null,
       acciones: [{ accion: 'notificar', titulo: 'Guardó en {GEOCERCA}' }],
+      // Las de actividad llevan siempre formularios (obligatorios en Module); 10117 es el de `CTX`.
+      ...(cuando.startsWith('actividad-') ? { formularios: [10117] } : {}),
       ...extra,
     };
   }
@@ -295,6 +297,12 @@ describe('MomentosDeGeocerca', () => {
 
     const a80 = { lat: 4.6 + 80 / 111_195, lng: -74.08 };
     expect(m.evaluar(flujos, 'actividad-crear', CTX, a80, T0)).toEqual([]);
+  });
+
+  it('una regla de actividad sin formularios no dispara', () => {
+    const m = new MomentosDeGeocerca();
+    const flujos = [flujoMomento([reglaMomento('actividad-guardar', { formularios: [] })])];
+    expect(m.evaluar(flujos, 'actividad-guardar', CTX, DENTRO, T0).length).toBe(0);
   });
 
   it('`formularios` limita los momentos de actividad a esos SurveyID', () => {

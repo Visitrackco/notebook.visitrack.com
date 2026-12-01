@@ -439,7 +439,7 @@ export type MomentoDeLaApp = (typeof MOMENTOS_DE_LA_APP)[number];
  * - `donde`: `dentro` (por omisión) da un disparo por cada geocerca de la
  *   regla en la que está; `fuera`, uno por cada una en la que no está; `cerca`,
  *   uno por cada punto coincidente a ≤ `metros` (con `punto` como en «cerca»).
- * - `formularios` (SurveyID) filtra los de actividad; vacío es cualquiera.
+ * - `formularios` (SurveyID) filtra los de actividad, obligatorios: vacío no dispara.
  * - Valen la vigencia y el horario de la geocerca, el horario de la regla y
  *   `repetir` — este con su **propio** estado, separado del de la vigía de
  *   movimiento, para que un «una vez al día» de un momento no se coma el de
@@ -490,9 +490,9 @@ export class MomentosDeGeocerca {
         if (!regla || !cuandoIncluye(regla['cuando'], momento)) continue;
         if (!dentroDelHorario(obj(regla['horario']), ahora)) continue;
 
-        // Solo los formularios que diga la regla, si dice alguno.
+        // Solo los formularios de la regla (obligatorios desde Module: sin ninguno no dispara).
         const formularios = (arr(regla['formularios']) ?? []).map((x) => int(x)).filter((x) => x > 0);
-        if (deActividad && formularios.length > 0) {
+        if (deActividad) {
           if (!contexto || !formularios.includes(int(contexto.surveyId))) continue;
         }
 
