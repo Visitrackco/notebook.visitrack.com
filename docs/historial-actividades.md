@@ -234,3 +234,7 @@ martes».
 - ⏳ **Sin probar contra SQL Server ni contra datos reales.** Antes de darlo por
   bueno hay que correrlo con un usuario que tenga zonas de trabajo y un activo
   con historia de varios formularios.
+
+## Búsqueda por formulario y por número (1-dic-2026)
+
+La pantalla propia ahora busca también por **formulario** (incluye las actividades sin sede ni equipo) y por **número (ID)**, con la segmentación personalizada de Module, solo la compañía de la sesión y un tope de **seis meses**. El listado se pagina en dos pasos para no quedarse pegado. Detalle completo, reglas y mediciones en `vtmobileplusnew/docs/buscar-actividades.md`.

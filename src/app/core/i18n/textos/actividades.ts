@@ -495,6 +495,31 @@ export const textosActividades = {
 
   // ── Historial ─────────────────────────────────────────────────────────────
   'hist.titulo': ['Historial', 'History'],
+  'hist.modoSede': ['Ubicación o activo', 'Location or asset'],
+  'hist.tiposUbicacion': ['Tipos de ubicación', 'Location types'],
+  'hist.tiposActivo': ['Tipos de activo', 'Asset types'],
+  'hist.modoFormulario': ['Formulario', 'Form'],
+  'hist.modoNumero': ['Número', 'Number'],
+  'hist.elegirFormulario': ['¿De qué formulario?', 'Which form?'],
+  'hist.elegirFormularioOpcion': ['Elige un formulario…', 'Choose a form…'],
+  'hist.sinFormularios': ['No tienes formularios descargados.', 'You have no downloaded forms.'],
+  'hist.explicacionFormulario': [
+    'Verás sus actividades, también las que no tienen ubicación ni activo. Solo salen las de tu compañía que puedes ver.',
+    'You will see its activities, including those without a location or asset. Only those from your company that you can see are shown.',
+  ],
+  'hist.numeroActividad': ['Número (ID) de la actividad', 'Activity number (ID)'],
+  'hist.numeroAyuda': [
+    'Solo actividades de tu compañía que puedas ver, de los últimos 6 meses.',
+    'Only activities from your company that you can see, from the last 6 months.',
+  ],
+  'hist.numeroNoEncontrado': [
+    'No encontramos esa actividad. Puede ser de hace más de 6 meses o no estar dentro de lo que puedes ver.',
+    "We couldn't find that activity. It may be older than 6 months or outside what you can see.",
+  ],
+  'hist.numeroInvalido': ['Escribe solo el número, sin letras.', 'Type only the number, no letters.'],
+  'hist.buscar': ['Buscar', 'Search'],
+  'hist.topeMeses': ['Se puede consultar hasta 6 meses atrás.', 'You can search up to 6 months back.'],
+  'hist.kindFormulario': ['formulario', 'form'],
   'hist.subtitulo': [
     'Actividades hechas sobre una ubicación o un activo, venga del formulario que venga.',
     'Activities done on a location or asset, from any form.',
@@ -506,7 +531,7 @@ export const textosActividades = {
     '. Download the activities you need to keep at hand so you can view them later without signal.',
   ],
   'hist.sobreQue': ['¿Sobre qué quieres consultar?', 'What do you want to look up?'],
-  'hist.buscarPlaceholder': ['Nombre de la sede o del equipo', 'Site or equipment name'],
+  'hist.buscarPlaceholder': ['Nombre de la ubicación o del activo', 'Location or asset name'],
   'hist.kindActivo': ['activo', 'asset'],
   'hist.kindUbicacion': ['ubicación', 'location'],
   'hist.nadaConNombre': [

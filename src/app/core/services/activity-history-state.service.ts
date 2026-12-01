@@ -17,7 +17,7 @@ export interface HistorySnapshot {
    * campo tiene que seguir sirviendo — al recuperarla se rellena.
    */
   target: {
-    kind: 'ubicación' | 'activo';
+    kind: 'ubicación' | 'activo' | 'formulario' | 'numero';
     id: string;
     name: string;
     typeName?: string;

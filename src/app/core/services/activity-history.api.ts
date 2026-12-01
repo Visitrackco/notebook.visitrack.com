@@ -23,6 +23,20 @@ import { AuthService } from './auth.service';
 /** Registros por página. Lo fija el servidor; aquí solo se refleja. */
 export const HISTORY_PAGE_SIZE = 20;
 
+/**
+ * Hasta cuántos meses atrás se puede buscar. El servidor recorta igual
+ * (`MESES_ATRAS` en cloud-server); aquí es para no ofrecer lo que no va a traer.
+ */
+export const HISTORY_MAX_MONTHS = 6;
+
+/** El primer día que se puede consultar (`YYYY-MM-DD`): hoy menos seis meses. */
+export function firstAllowedDay(now = new Date()): string {
+  const date = new Date(now.getFullYear(), now.getMonth() - HISTORY_MAX_MONTHS, now.getDate());
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /** Por qué fecha se filtra y ordena. */
 export type HistoryDateField = 'CreatedOn' | 'DueDate' | 'CompletedOn' | 'UpdatedOn';
 
@@ -93,6 +107,24 @@ export interface HistoryQuery {
   /** Solo ese estado de despacho. */
   statusId?: string | null;
   /** Solo las actividades del usuario que consulta. */
+  mine?: boolean;
+}
+
+/**
+ * Buscar sin ubicación ni activo: por formulario o por número de actividad.
+ *
+ * El servidor solo devuelve actividades de la compañía, dentro de la
+ * segmentación personalizada de quien consulta y de los últimos seis meses.
+ * Con `activityId` puesto, el formulario y las fechas no cuentan.
+ */
+export interface FormSearchQuery {
+  surveyId?: string | number | null;
+  activityId?: string | null;
+  from?: string;
+  to?: string;
+  page?: number;
+  dateField?: HistoryDateField;
+  statusId?: string | null;
   mine?: boolean;
 }
 
@@ -172,10 +204,46 @@ export class ActivityHistoryApi {
     if (query.statusId) params['CompanyStatusID'] = query.statusId;
     if (query.mine) params['mine'] = '1';
 
+    return this.page('/activitiesByEntity', params);
+  }
+
+  /** Por formulario o por número de actividad. Ver `FormSearchQuery`. */
+  async searchByForm(
+    query: FormSearchQuery,
+  ): Promise<{ ok: boolean; page?: HistoryPage; error?: string }> {
+    const user = this.auth.currentUser();
+
+    if (!user) return { ok: false, error: 'No hay sesión activa.' };
+
+    const params: Record<string, string> = {
+      CompanyID: String(user.CompanyID),
+      UserID: String(user.UserID),
+    };
+
+    if (query.activityId?.trim()) {
+      params['ActivityID'] = query.activityId.trim();
+    } else {
+      params['SurveyID'] = String(query.surveyId ?? '');
+      params['page'] = String(query.page ?? 1);
+      params['dateField'] = query.dateField ?? 'CreatedOn';
+      if (query.from) params['from'] = query.from;
+      if (query.to) params['to'] = query.to;
+      if (query.statusId) params['CompanyStatusID'] = query.statusId;
+      if (query.mine) params['mine'] = '1';
+    }
+
+    return this.page('/activitiesSearch', params);
+  }
+
+  /** Pide una página y la lee. Común al historial y a la búsqueda. */
+  private async page(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<{ ok: boolean; page?: HistoryPage; error?: string }> {
     try {
       const reply = await firstValueFrom(
         this.http
-          .get<Reply<HistoryPage>>(`${this.baseUrl}/activitiesByEntity`, { params })
+          .get<Reply<HistoryPage>>(`${this.baseUrl}${path}`, { params })
           .pipe(timeout(environment.requestTimeout * 1000)),
       );
 

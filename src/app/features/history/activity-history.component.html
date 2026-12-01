@@ -13,10 +13,62 @@
       <vt-icon name="info" [size]="15" />
       <span>
         {{ 'hist.nota1' | t }} <strong>{{ 'hist.nota2' | t }}</strong>{{ 'hist.nota3' | t }}
+        {{ 'hist.topeMeses' | t }}
       </span>
     </p>
 
-    @if (!target()) {
+    <!-- Por dónde se busca: sede o equipo, formulario (también las actividades
+         sin sede ni equipo) o el número de la actividad. -->
+    <div class="hst__modes" role="tablist">
+      <button type="button" role="tab" [class.is-on]="mode() === 'sede'" [attr.aria-selected]="mode() === 'sede'" (click)="setMode('sede')">
+        <vt-icon name="map-pin" [size]="15" /> {{ 'hist.modoSede' | t }}
+      </button>
+      <button type="button" role="tab" [class.is-on]="mode() === 'formulario'" [attr.aria-selected]="mode() === 'formulario'" (click)="setMode('formulario')">
+        <vt-icon name="clipboard" [size]="15" /> {{ 'hist.modoFormulario' | t }}
+      </button>
+      <button type="button" role="tab" [class.is-on]="mode() === 'numero'" [attr.aria-selected]="mode() === 'numero'" (click)="setMode('numero')">
+        # {{ 'hist.modoNumero' | t }}
+      </button>
+    </div>
+
+    @if (mode() === 'numero') {
+      <form class="hst__number" (ngSubmit)="searchNumber()">
+        <label for="hst-number">{{ 'hist.numeroActividad' | t }}</label>
+        <div class="hst__number-row">
+          <input
+            id="hst-number"
+            type="text"
+            inputmode="numeric"
+            maxlength="12"
+            autocomplete="off"
+            [ngModel]="activityNumber()"
+            (ngModelChange)="activityNumber.set($event)"
+            name="activityNumber"
+          />
+          <button type="submit" class="hst__apply" [disabled]="loading()">{{ 'hist.buscar' | t }}</button>
+        </div>
+        @if (numberError()) {
+          <p class="hst__state hst__state--error">{{ numberError() }}</p>
+        } @else {
+          <p class="hst__hint">{{ 'hist.numeroAyuda' | t }}</p>
+        }
+      </form>
+    } @else if (mode() === 'formulario' && !target()) {
+      <div class="hst__picker">
+        <label for="hst-survey">{{ 'hist.elegirFormulario' | t }}</label>
+        @if (surveys().length > 0) {
+          <select id="hst-survey" (change)="chooseSurvey($any($event.target).value)">
+            <option value="">{{ 'hist.elegirFormularioOpcion' | t }}</option>
+            @for (survey of surveys(); track survey.id) {
+              <option [value]="survey.id">{{ survey.name }}</option>
+            }
+          </select>
+        } @else {
+          <p class="hst__empty">{{ 'hist.sinFormularios' | t }}</p>
+        }
+        <p class="hst__hint">{{ 'hist.explicacionFormulario' | t }}</p>
+      </div>
+    } @else if (!target()) {
       <div class="hst__picker">
         <label for="hst-search">{{ 'hist.sobreQue' | t }}</label>
 
@@ -30,6 +82,14 @@
             autocomplete="off"
           />
         </div>
+
+        <!-- Qué hay para buscar, con los nombres de la empresa. -->
+        @if (typeNames().locations.length > 0) {
+          <p class="hst__hint"><strong>{{ 'hist.tiposUbicacion' | t }}:</strong> {{ typeNames().locations.join(' · ') }}</p>
+        }
+        @if (typeNames().assets.length > 0) {
+          <p class="hst__hint"><strong>{{ 'hist.tiposActivo' | t }}:</strong> {{ typeNames().assets.join(' · ') }}</p>
+        }
 
         @if (suggestions().length > 0) {
           <ul class="hst__suggestions">
@@ -53,24 +113,26 @@
           <p class="hst__empty">{{ 'hist.nadaConNombre' | t }}</p>
         }
       </div>
-    } @else if (!assetId() && !locationId()) {
+    } @else if (!assetId() && !locationId() && mode() !== 'numero') {
       <p class="hst__target">
-        <vt-icon [name]="target()!.kind === 'activo' ? 'box' : 'map-pin'" [size]="16" />
+        <vt-icon [name]="iconOf(target()!.kind)" [size]="16" />
         <strong>{{ target()!.name }}</strong>
         @if (target()!.typeName) {
           <span>{{ target()!.typeName }}</span>
         }
-        <span>{{ (target()!.kind === 'activo' ? 'hist.kindActivo' : 'hist.kindUbicacion') | t }}</span>
+        <span>{{ kindLabelOf(target()!.kind) | t }}</span>
         <button type="button" class="hst__change" (click)="clearTarget()">{{ 'hist.cambiar' | t }}</button>
       </p>
     }
   }
 
   @if (target()) {
+    <!-- Por número no hay nada que acotar: el número ya es la búsqueda. -->
+    @if (target()!.kind !== 'numero') {
     <form class="hst__filters" (ngSubmit)="apply()">
       <label>
         {{ 'hist.desde' | t }}
-        <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" name="from" />
+        <input type="date" [min]="minFrom" [ngModel]="from()" (ngModelChange)="from.set($event)" name="from" />
       </label>
 
       <label>
@@ -136,6 +198,7 @@
         </label>
       }
 
+      @if (target()!.kind !== 'formulario') {
       <label class="hst__term">
         {{ 'comun.buscar' | t }}
         <input
@@ -146,6 +209,7 @@
           name="term"
         />
       </label>
+      }
 
       <!-- El servidor ya marca cada fila como mía o no; esto lo lleva al WHERE,
            que es donde tiene que estar: filtrando después lo ya traído saldrían
@@ -171,6 +235,7 @@
         }
       </div>
     </form>
+    }
 
     @if (loading()) {
       <p class="hst__state">{{ 'hist.consultando' | t }}</p>
@@ -214,6 +279,8 @@
                 @if (item.Consecutive) {
                   <span>· #{{ item.Consecutive }}</span>
                 }
+
+                <span>· ID {{ item.ID }}</span>
               </div>
             </a>
           </li>
@@ -221,7 +288,9 @@
           <!-- Se distingue «no hay nada» de «no hay nada con estos filtros»:
                sin eso, un filtro olvidado se lee como una sede sin historia. -->
           <li class="hst__empty">
-            @if (hasNarrowing()) {
+            @if (target()!.kind === 'numero') {
+              {{ 'hist.numeroNoEncontrado' | t }}
+            } @else if (hasNarrowing()) {
               {{ 'hist.ningunaFiltros' | t }}
             } @else {
               {{ 'hist.ningunaRango' | t }}

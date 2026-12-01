@@ -406,3 +406,59 @@
     }
   }
 }
+
+/* Modos de búsqueda: sede o equipo, formulario o número. */
+.hst__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid var(--vt-border);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+
+    &.is-on {
+      background: var(--vt-primary);
+      border-color: var(--vt-primary);
+      color: var(--vt-text-on-primary);
+    }
+  }
+}
+
+.hst__number {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+
+  label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.hst__number-row {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.hst__hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  opacity: 0.75;
+}

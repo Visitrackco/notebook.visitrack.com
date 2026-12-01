@@ -8,10 +8,12 @@ import {
   AssetTypeRepository,
   LocationRepository,
   LocationTypeRepository,
+  SurveyRepository,
 } from '../../core/repositories/entity.repositories';
 import { ActivityHistoryStateService } from '../../core/services/activity-history-state.service';
 import {
   ActivityHistoryApi,
+  firstAllowedDay,
   HistoryDateField,
   HistoryFacets,
   HistoryItem,
@@ -22,13 +24,28 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ToTopComponent } from '../../shared/components/to-top/to-top.component';
 import { localeActual, traducir } from '../../core/i18n/idioma.service';
 import { TPipe } from '../../core/i18n/t.pipe';
+import type { ClaveTexto } from '../../core/i18n/textos';
 
-/** Cuánto abarca el filtro de fechas por omisión. */
-const DEFAULT_MONTHS = 12;
+/**
+ * Sobre qué se consulta.
+ *
+ * - `ubicación` y `activo`: el historial de una sede o un equipo.
+ * - `formulario`: las actividades de un formulario, también las que no tienen
+ *   sede ni equipo.
+ * - `numero`: una actividad por su número (ID).
+ *
+ * Todo lo devuelve el servidor solo de la compañía y de los últimos seis meses;
+ * las dos últimas, además, dentro de la segmentación personalizada de quien
+ * consulta.
+ */
+type TargetKind = 'ubicación' | 'activo' | 'formulario' | 'numero';
+
+/** Por dónde se busca en la pantalla propia. */
+type Mode = 'sede' | 'formulario' | 'numero';
 
 /** Una entidad sobre la que se puede consultar. */
 interface Target {
-  kind: 'ubicación' | 'activo';
+  kind: TargetKind;
   id: string;
   name: string;
 
@@ -85,6 +102,7 @@ export class ActivityHistoryComponent {
   private readonly assetTypes = inject(AssetTypeRepository);
   private readonly auth = inject(AuthService);
   private readonly state = inject(ActivityHistoryStateService);
+  private readonly surveyRepo = inject(SurveyRepository);
 
   /** Ubicación fija cuando va embebida. */
   readonly locationId = input<string | null>(null);
@@ -102,9 +120,36 @@ export class ActivityHistoryComponent {
   readonly suggestions = signal<Target[]>([]);
   readonly picked = signal<Target | null>(null);
 
+  /** Por dónde se busca. Embebida siempre es por sede. */
+  readonly mode = signal<Mode>('sede');
+
+  /** Los formularios del usuario, para el modo `formulario`. */
+  readonly surveys = signal<{ id: string; name: string }[]>([]);
+
+  /**
+   * Los nombres de los tipos de ubicación y de activo sincronizados, para
+   * decir qué se puede buscar con los nombres de la empresa.
+   */
+  readonly typeNames = signal<{ locations: string[]; assets: string[] }>({ locations: [], assets: [] });
+
+  /** El número escrito en el modo `numero`. */
+  readonly activityNumber = signal('');
+  readonly numberError = signal('');
+
+  /** El primer día que se puede elegir: seis meses atrás. */
+  readonly minFrom = firstAllowedDay();
+
+  /**
+   * Cuenta las consultas. Una respuesta que llega cuando ya se pidió otra
+   * —otro modo, otra página, otro filtro— se descarta: sin esto la vieja
+   * pisaba a la nueva o dejaba el «Consultando…» puesto.
+   */
+  private turn = 0;
+
   // ── Filtros ───────────────────────────────────────────────────────────────
 
-  readonly from = signal(monthsAgo(DEFAULT_MONTHS));
+  // Por omisión, todo lo que se puede consultar: los últimos seis meses.
+  readonly from = signal(firstAllowedDay());
   readonly to = signal(today());
   readonly dateField = signal<HistoryDateField>('CreatedOn');
   readonly term = signal('');
@@ -194,6 +239,8 @@ export class ActivityHistoryComponent {
     // siendo válida, la clave ya coincidirá y no se pedirá de nuevo.
     this.restore();
 
+    void this.loadTypeNames();
+
     effect(() => {
       const target = this.target();
       const page = this.page();
@@ -242,6 +289,13 @@ export class ActivityHistoryComponent {
    * 3 no puede costar tres agregados sobre toda la historia de la sede.
    */
   private ensureFacets(target: Target): void {
+    // Solo el historial de una sede o un equipo tiene opciones de filtro.
+    if (target.kind !== 'ubicación' && target.kind !== 'activo') {
+      this.facets.set({ surveys: [], statuses: [], assets: [] });
+      this.facetsKey = '';
+      return;
+    }
+
     const key = [
       this.state.keyOf(target.kind, target.id),
       this.from(),
@@ -289,6 +343,89 @@ export class ActivityHistoryComponent {
     }
   }
 
+  // ── Modos de búsqueda ─────────────────────────────────────────────────────
+
+  /** Cambia de modo y olvida lo anterior: un resultado no vale para otro modo. */
+  setMode(mode: Mode): void {
+    if (mode === this.mode()) return;
+
+    this.turn++;
+    this.loading.set(false);
+    this.mode.set(mode);
+    this.clearTarget();
+    this.numberError.set('');
+
+    if (mode === 'formulario' && this.surveys().length === 0) void this.loadSurveys();
+  }
+
+  private async loadTypeNames(): Promise<void> {
+    const user = this.auth.currentUser();
+
+    if (!user) return;
+
+    const userId = Number(user.UserID);
+    const [locations, assets] = await Promise.all([
+      this.locationTypes.findByUser(userId),
+      this.assetTypes.findByUser(userId),
+    ]);
+    const names = (types: EntityType[]) =>
+      [...new Set(types.map((type) => (type.Name ?? '').trim()).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      );
+
+    this.typeNames.set({ locations: names(locations), assets: names(assets) });
+  }
+
+  private async loadSurveys(): Promise<void> {
+    const user = this.auth.currentUser();
+
+    if (!user) return;
+
+    const list = await this.surveyRepo.findByUser(Number(user.UserID));
+    const seen = new Set<string>();
+
+    this.surveys.set(
+      list
+        .filter((survey) => {
+          const id = String(survey.SurveyID ?? '');
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+        .map((survey) => ({ id: String(survey.SurveyID), name: survey.Title ?? '' })),
+    );
+  }
+
+  chooseSurvey(id: string): void {
+    const survey = this.surveys().find((entry) => entry.id === id);
+
+    if (!survey) return;
+
+    this.choose({ kind: 'formulario', id: survey.id, name: survey.name, typeName: '' });
+  }
+
+  /** Busca por número: el objetivo es la actividad y el efecto la trae. */
+  searchNumber(): void {
+    const value = this.activityNumber().trim();
+
+    if (!/^\d{1,12}$/.test(value)) {
+      this.numberError.set(traducir('hist.numeroInvalido'));
+      return;
+    }
+
+    this.numberError.set('');
+
+    const current = this.picked();
+
+    // El mismo número otra vez: se vuelve a pedir.
+    if (current?.kind === 'numero' && current.id === value) {
+      this.apply();
+      return;
+    }
+
+    this.choose({ kind: 'numero', id: value, name: `#${value}`, typeName: '' });
+  }
+
   /** Ningún filtro puesto más allá del rango de fechas. */
   readonly hasNarrowing = computed(
     () => !!(this.surveyId() || this.statusId() || this.mine() || this.assetWithin() || this.term()),
@@ -332,6 +469,11 @@ export class ActivityHistoryComponent {
       // existiera. Ver `HistorySnapshot.target`.
       this.picked.set({ ...saved.target, typeName: saved.target.typeName ?? '' });
       this.search.set(saved.target.name);
+
+      const kind = saved.target.kind;
+      this.mode.set(kind === 'formulario' ? 'formulario' : kind === 'numero' ? 'numero' : 'sede');
+      if (kind === 'numero') this.activityNumber.set(saved.target.id);
+      if (kind === 'formulario') void this.loadSurveys();
     }
 
     const target = this.target();
@@ -473,6 +615,8 @@ export class ActivityHistoryComponent {
   }
 
   private async load(target: Target, page: number): Promise<void> {
+    const turn = ++this.turn;
+
     this.loading.set(true);
     this.error.set('');
 
@@ -489,18 +633,32 @@ export class ActivityHistoryComponent {
      */
     const within = target.kind === 'ubicación' ? this.assetWithin() : '';
 
-    const reply = await this.api.search({
-      locationId: target.kind === 'ubicación' && !within ? target.id : null,
-      assetId: target.kind === 'activo' ? target.id : within || null,
-      from: this.from(),
-      to: this.endOfDay(this.to()),
-      page,
-      dateField: this.dateField(),
-      search: this.term(),
-      surveyId: this.surveyId(),
-      statusId: this.statusId(),
-      mine: this.mine(),
-    });
+    const reply =
+      target.kind === 'formulario' || target.kind === 'numero'
+        ? await this.api.searchByForm({
+            surveyId: target.kind === 'formulario' ? target.id : null,
+            activityId: target.kind === 'numero' ? target.id : null,
+            from: this.from(),
+            to: this.endOfDay(this.to()),
+            page,
+            dateField: this.dateField(),
+            mine: this.mine(),
+          })
+        : await this.api.search({
+            locationId: target.kind === 'ubicación' && !within ? target.id : null,
+            assetId: target.kind === 'activo' ? target.id : within || null,
+            from: this.from(),
+            to: this.endOfDay(this.to()),
+            page,
+            dateField: this.dateField(),
+            search: this.term(),
+            surveyId: this.surveyId(),
+            statusId: this.statusId(),
+            mine: this.mine(),
+          });
+
+    // Ya se pidió otra cosa: esta respuesta no es la que se espera.
+    if (turn !== this.turn) return;
 
     this.loading.set(false);
 
@@ -549,6 +707,22 @@ export class ActivityHistoryComponent {
   placeOf(item: HistoryItem): string {
     return [item.AssetName, item.LocationName].filter(Boolean).join(' · ');
   }
+
+  /** El ícono de cada clase de objetivo. */
+  iconOf(kind: TargetKind): string {
+    return kind === 'activo' ? 'box' : kind === 'ubicación' ? 'map-pin' : 'clipboard';
+  }
+
+  /** Cómo se llama cada clase de objetivo. */
+  kindLabelOf(kind: TargetKind): ClaveTexto {
+    return kind === 'activo'
+      ? 'hist.kindActivo'
+      : kind === 'ubicación'
+        ? 'hist.kindUbicacion'
+        : kind === 'formulario'
+          ? 'hist.kindFormulario'
+          : 'hist.modoNumero';
+  }
 }
 
 /** Fecha de hoy en el formato que espera un `<input type="date">`. */
@@ -556,13 +730,6 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function monthsAgo(months: number): string {
-  const date = new Date();
-
-  date.setMonth(date.getMonth() - months);
-
-  return date.toISOString().slice(0, 10);
-}
 
 
 /**
