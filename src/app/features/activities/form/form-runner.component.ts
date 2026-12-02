@@ -1,4 +1,5 @@
 import { esModoPublico } from '../../../core/config/modo-publico';
+import { VinculoDelFlujo } from './fields/linked-form-field/linked-form-field.component';
 import {
   Component,
   DestroyRef,
@@ -3613,6 +3614,16 @@ ${enlace.url}`)) abrir();
    * Se devuelve `null` cuando no hay ninguno para que el campo no tenga que
    * distinguir entre «sin límites» y «con límites vacíos».
    */
+  /** Lo que el flujo permite en un campo vinculado, o `null` si nada. */
+  vinculoDe(flujo: { nuevaSiNoDisponible?: boolean; variosHijos?: boolean; quitarVinculo?: boolean } | null | undefined): VinculoDelFlujo | null {
+    if (!flujo?.nuevaSiNoDisponible && !flujo?.variosHijos && !flujo?.quitarVinculo) return null;
+    return {
+      nuevaSiNoDisponible: flujo.nuevaSiNoDisponible === true,
+      variosHijos: flujo.variosHijos === true,
+      quitarVinculo: flujo.quitarVinculo === true,
+    };
+  }
+
   limitesDe(estado: { desde?: string; hasta?: string; dias?: string } | undefined) {
     if (!estado?.desde && !estado?.hasta && !estado?.dias) return null;
 

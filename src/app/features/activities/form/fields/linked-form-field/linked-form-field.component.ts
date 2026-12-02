@@ -27,6 +27,16 @@ import { TPipe } from '../../../../../core/i18n/t.pipe';
  * está sin responder, guardada o ya enviada. Eso es lo que permite saber, desde
  * el padre, qué visitas quedan pendientes sin entrar a cada una.
  */
+/** Lo que el flujo permite en un campo vinculado (comportamiento del campo, 2-dic-2026). */
+export interface VinculoDelFlujo {
+  /** Si la hija no está disponible, comenzar una nueva. */
+  nuevaSiNoDisponible: boolean;
+  /** Más de una actividad hija. */
+  variosHijos: boolean;
+  /** Quitar el vínculo cuando no hay hija o no está disponible. */
+  quitarVinculo: boolean;
+}
+
 @Component({
   selector: 'vt-linked-form-field',
   standalone: true,
@@ -46,6 +56,7 @@ export class LinkedFormFieldComponent {
 
   /** La actividad que estamos diligenciando, de la que colgará la hija. */
   readonly parentGuid = input.required<string>();
+  readonly vinculoDelFlujo = input<VinculoDelFlujo | null>(null);
 
   readonly valueChange = output<FieldValue>();
 
@@ -55,6 +66,12 @@ export class LinkedFormFieldComponent {
   readonly working = signal(false);
 
   readonly exists = computed(() => this.child() !== null);
+
+  /** El campo apunta a una hija que no está («Actividad no disponible»). */
+  readonly noDisponible = signal(false);
+
+  /** Las demás hijas, con «Permitir más de una actividad hija». */
+  readonly otras = signal<SurveyAnswer[]>([]);
 
   /**
    * El estado de despacho de la hija —el que configuró la compañía— con su
@@ -111,6 +128,42 @@ export class LinkedFormFieldComponent {
      * verse como disponible.
      */
     this.missing.set(!survey && !answer);
+
+    const guid = String((value as { gui?: unknown })?.gui ?? '');
+    this.noDisponible.set(!!guid && !answer);
+
+    const hijas = this.vinculoDelFlujo()?.variosHijos ? await this.linked.children(this.parentGuid(), survey) : [];
+    this.otras.set(hijas.filter((h) => h.GUID !== guid));
+  }
+
+  /** Crea otra hija y deja el campo apuntando a ella (nueva o «agregar otra»). */
+  async nueva(): Promise<void> {
+    if (this.working() || this.missing()) return;
+    this.working.set(true);
+    try {
+      const parent = await this.answers.findByGuid(this.parentGuid());
+      const { survey } = await this.linked.resolve(String(this.field().fid ?? ''), null);
+      if (!parent || !survey) return;
+      // Sin valor actual: así `create` no devuelve la que ya había.
+      const created = await this.linked.create(parent, survey, null, this.field().id);
+      if (!created) return;
+      this.valueChange.emit(created.value as unknown as FieldValue);
+      await this.goTo(created.answer);
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  /** Quita el vínculo: el campo queda vacío. La hija, si existe, no se borra. */
+  quitar(): void {
+    if (!confirm(traducir('campo.quitarVinculoPregunta'))) return;
+    this.valueChange.emit(null);
+    this.noDisponible.set(false);
+  }
+
+  /** Abre una de las otras hijas. */
+  abrirOtra(answer: SurveyAnswer): void {
+    void this.goTo(answer);
   }
 
   private async estadoDe(answer: SurveyAnswer | null): Promise<{ nombre: string; color: string } | null> {

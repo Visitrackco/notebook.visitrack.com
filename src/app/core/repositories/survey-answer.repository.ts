@@ -202,6 +202,19 @@ export class SurveyAnswerRepository extends BaseRepository<SurveyAnswer> {
     return hijas.length;
   }
 
+  /** Las hijas de un formulario de una actividad, de la más vieja a la más nueva. */
+  async findChildren(userId: string, parentGuid: string, surveyId: string): Promise<SurveyAnswer[]> {
+    if (!parentGuid || !surveyId) return [];
+
+    const hijas = await this.query({
+      index: 'byUserID',
+      range: userId,
+      filter: (a) =>
+        a.ParentGUID === parentGuid && String(a.SurveyID) === String(surveyId) && a.IsDelete !== '1',
+    });
+    return hijas.sort((a, b) => String(a.CreatedOn ?? '').localeCompare(String(b.CreatedOn ?? '')));
+  }
+
   /** Borradores hijos de una actividad (formularios vinculados). */
   async findDraftChildren(userId: string, parentGuid: string): Promise<SurveyAnswer[]> {
     if (!parentGuid) return [];

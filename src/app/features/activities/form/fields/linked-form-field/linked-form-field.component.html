@@ -18,6 +18,8 @@
         </span>
       }
       <span class="lnk__meta">{{ state() }}</span>
+    } @else if (noDisponible()) {
+      <span class="lnk__meta lnk__meta--aviso">{{ 'campo.actividadNoDisponible' | t }}</span>
     } @else {
       <span class="lnk__meta">{{ 'campo.noSeHaAbierto' | t }}</span>
     }
@@ -27,7 +29,37 @@
        para consultar, y eso no es lo que pidió quien la abrió. -->
   @if (!readOnly() && !missing()) {
     <button type="button" class="lnk__open" (click)="open()" [disabled]="working()">
-      {{ (exists() ? 'campo.abrir' : 'campo.diligenciar') | t }}
+      {{ (exists() ? 'campo.abrir' : noDisponible() && vinculoDelFlujo()?.nuevaSiNoDisponible ? 'campo.comenzarNueva' : 'campo.diligenciar') | t }}
     </button>
   }
 </div>
+
+<!-- Lo que permite el flujo: las otras hijas, «Agregar otra» y «Quitar vínculo». -->
+@if (!readOnly() && !missing() && vinculoDelFlujo(); as v) {
+  @if (otras().length) {
+    <div class="lnk-otras">
+      <span class="lnk-otras__titulo">{{ 'campo.actividadesVinculadas' | t }}</span>
+      @for (h of otras(); track h.GUID) {
+        <button type="button" class="lnk-otras__fila" (click)="abrirOtra(h)">
+          <vt-icon name="clipboard" [size]="16" />
+          <span>{{ title() }}</span>
+          <span class="lnk-otras__fecha">{{ h.CreatedOn?.slice(0, 16)?.replace('T', ' ') }}</span>
+        </button>
+      }
+    </div>
+  }
+  @if ((v.variosHijos && exists()) || (v.quitarVinculo && noDisponible())) {
+    <div class="lnk-acciones">
+      @if (v.variosHijos && exists()) {
+        <button type="button" class="lnk-acciones__btn" (click)="nueva()" [disabled]="working()">
+          <vt-icon name="plus" [size]="16" /> {{ 'campo.agregarOtra' | t }}
+        </button>
+      }
+      @if (v.quitarVinculo && noDisponible()) {
+        <button type="button" class="lnk-acciones__btn lnk-acciones__btn--peligro" (click)="quitar()">
+          {{ 'campo.quitarVinculo' | t }}
+        </button>
+      }
+    </div>
+  }
+}

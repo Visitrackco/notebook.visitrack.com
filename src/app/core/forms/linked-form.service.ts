@@ -72,6 +72,13 @@ export class LinkedFormService {
     return { answer, survey };
   }
 
+  /** Las hijas de este padre con el formulario vinculado («varias hijas» del flujo). */
+  async children(parentGuid: string, survey: Survey | null): Promise<SurveyAnswer[]> {
+    const user = this.auth.currentUser();
+    if (!user || !survey) return [];
+    return this.answers.findChildren(String(user.UserID), parentGuid, String(survey.SurveyID));
+  }
+
   /**
    * Crea la actividad hija y devuelve el valor que hay que guardar en el campo.
    *

@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { VinculoDelFlujo } from './linked-form-field/linked-form-field.component';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -278,6 +279,9 @@ export class FieldHostComponent {
 
   /** El campo de foto que recibe las fotos en bloque, si el flujo lo decidió. */
   readonly fotosMasivasDelFlujo = input<string | null>(null);
+
+  /** Lo que el flujo permite en un campo vinculado (nueva, varias, quitar). */
+  readonly vinculoDelFlujo = input<VinculoDelFlujo | null>(null);
 
 
   /** El enunciado que toca enseñar: el de la regla, si lo hay. */

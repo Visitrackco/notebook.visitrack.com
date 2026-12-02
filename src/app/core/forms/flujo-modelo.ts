@@ -102,6 +102,15 @@ export interface Comportamiento {
    * foto de la tabla que recibe cada imagen (1-dic-2026). Ver Module.
    */
   fotosMasivas?: string;
+
+  /** Campo vinculado: si la hija no está disponible, permitir comenzar una nueva (2-dic-2026). */
+  nuevaSiNoDisponible?: boolean;
+
+  /** Campo vinculado: permitir más de una actividad hija. */
+  variosHijos?: boolean;
+
+  /** Campo vinculado: permitir quitar el vínculo cuando no hay hija o no está disponible. */
+  quitarVinculo?: boolean;
 }
 
 export interface Punto {
@@ -2711,6 +2720,15 @@ export interface EstadoCampo {
    * foto de la tabla que recibe cada imagen (1-dic-2026). Ver Module.
    */
   fotosMasivas?: string;
+
+  /** Campo vinculado: si la hija no está disponible, permitir comenzar una nueva (2-dic-2026). */
+  nuevaSiNoDisponible?: boolean;
+
+  /** Campo vinculado: permitir más de una actividad hija. */
+  variosHijos?: boolean;
+
+  /** Campo vinculado: permitir quitar el vínculo cuando no hay hija o no está disponible. */
+  quitarVinculo?: boolean;
 }
 
 /**

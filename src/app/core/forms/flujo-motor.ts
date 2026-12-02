@@ -2357,6 +2357,11 @@ function aplicarComportamientos(
       estado.fotosMasivas = c.fotosMasivas.trim();
     }
 
+    // Un campo vinculado: qué se permite con sus actividades hijas.
+    if (estado.nuevaSiNoDisponible === undefined && c.nuevaSiNoDisponible === true) estado.nuevaSiNoDisponible = true;
+    if (estado.variosHijos === undefined && c.variosHijos === true) estado.variosHijos = true;
+    if (estado.quitarVinculo === undefined && c.quitarVinculo === true) estado.quitarVinculo = true;
+
     // Un campo del que al final no se decidió nada, fuera: ver `evaluar`.
     if (!Object.keys(estado).length) delete resultado.campos[id];
   }
