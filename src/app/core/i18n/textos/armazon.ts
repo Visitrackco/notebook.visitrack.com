@@ -116,10 +116,12 @@ export const textosArmazon = {
   'inicio.ocupan': ['Actualmente ocupan', 'They currently take up'],
   'inicio.verSync': ['Ver detalle de sincronización', 'View sync details'],
   'inicio.formulariosPanel': [
-    'El módulo de diligenciamiento está en construcción. Cuando esté listo podrás llenar formularios, adjuntar fotos y firmar, todo sin conexión.',
-    'The form-filling module is under construction. When ready you will be able to fill out forms, attach photos and sign, all offline.',
+    'Llena formularios, adjunta fotos y firma, también sin conexión. Lo que guardes se envía a Visitrack al sincronizar.',
+    'Fill out forms, attach photos and sign, even offline. What you save is sent to Visitrack when you sync.',
   ],
-  'inicio.enDesarrollo': ['En desarrollo', 'In development'],
+  'inicio.accesoDiligenciar': ['Diligenciar un formulario', 'Fill out a form'],
+  'inicio.accesoPendientes': ['Pendientes por enviar', 'Pending to send'],
+  'inicio.accesoBuscar': ['Buscar actividades', 'Search activities'],
 
   // ── Correos del flujo (componente compartido) ─────────────────────────────
   'correo.preguntar': ['Volver a preguntar al servidor', 'Ask the server again'],

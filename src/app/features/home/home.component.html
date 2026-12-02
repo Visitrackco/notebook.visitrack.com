@@ -59,15 +59,35 @@
       </a>
     </article>
 
-    <article class="home__panel home__panel--muted">
+    <!-- Los formularios: accesos directos a lo que se hace cada día. -->
+    <article class="home__panel">
       <header>
         <vt-icon name="clipboard" [size]="20" />
         <h2>{{ 'nav.forms' | t }}</h2>
       </header>
-      <p>
-        {{ 'inicio.formulariosPanel' | t }}
-      </p>
-      <span class="home__panel-badge">{{ 'inicio.enDesarrollo' | t }}</span>
+      <p>{{ 'inicio.formulariosPanel' | t }}</p>
+      <nav class="home__accesos">
+        <a routerLink="/formularios" class="home__acceso">
+          <vt-icon name="clipboard" [size]="18" />
+          <span>{{ 'inicio.accesoDiligenciar' | t }}</span>
+          <vt-icon name="chevron" [size]="15" />
+        </a>
+        <a routerLink="/borradores" class="home__acceso">
+          <vt-icon name="pen" [size]="18" />
+          <span>{{ 'nav.drafts' | t }}</span>
+          <vt-icon name="chevron" [size]="15" />
+        </a>
+        <a routerLink="/pendientes" class="home__acceso">
+          <vt-icon name="cloud-upload" [size]="18" />
+          <span>{{ 'inicio.accesoPendientes' | t }}</span>
+          <vt-icon name="chevron" [size]="15" />
+        </a>
+        <a routerLink="/historial" class="home__acceso">
+          <vt-icon name="clipboard" [size]="18" />
+          <span>{{ 'inicio.accesoBuscar' | t }}</span>
+          <vt-icon name="chevron" [size]="15" />
+        </a>
+      </nav>
     </article>
   </section>
 </div>
