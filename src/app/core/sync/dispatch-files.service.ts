@@ -344,7 +344,13 @@ export class DispatchFilesService {
 
   private async fetchBlob(file: DispatchFile): Promise<Blob | null> {
     try {
-      const response = await fetch(file.url, { credentials: 'omit' });
+      // Con la sesión (3-dic-2026): cuando el servidor exija direcciones
+      // firmadas (`DISPATCH_FILE_FIRMA=obligatoria`), el web entra por su token.
+      const token = this.auth.currentUser()?.Token;
+      const response = await fetch(file.url, {
+        credentials: 'omit',
+        headers: token ? { 'x-token': token } : undefined,
+      });
       if (!response.ok) return null;
 
       const blob = await response.blob();
