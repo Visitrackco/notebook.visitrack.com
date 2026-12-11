@@ -516,6 +516,48 @@
   }
 }
 
+.picker__mark--casilla {
+  border: 1.5px solid var(--vt-rule);
+  border-radius: 6px;
+
+  .picker__item--on & {
+    color: var(--vt-on-brand);
+    background: var(--vt-brand-fill);
+    border-color: var(--vt-brand);
+  }
+}
+
+.picker__masivo {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px var(--vt-space-4);
+  font-size: var(--vt-text-sm);
+  color: var(--vt-text-subtle);
+  background: var(--vt-surface-2);
+  border-top: 1px solid var(--vt-rule);
+}
+
+.picker__masivo-quitar,
+.picker__masivo-ok {
+  min-height: 40px;
+  padding: 0 14px;
+  font-family: var(--vt-font);
+  font-size: var(--vt-text-sm);
+  font-weight: 650;
+  color: var(--vt-brand);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+}
+
+.picker__masivo-ok {
+  color: var(--vt-on-brand);
+  background: var(--vt-brand-fill);
+}
+
 .picker__denied {
   display: flex;
   flex-shrink: 0;

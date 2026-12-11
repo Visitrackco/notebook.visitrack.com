@@ -258,6 +258,7 @@
     [subtitle]="pickerSubtitle()"
     [source]="items()"
     [loading]="loadingItems()"
+    [multiple]="masivo()"
     [usedNames]="usedNames()"
     [bloqueados]="cerradosAlAgregar()"
     [listDefinition]="pickerDefinition()"
@@ -267,6 +268,7 @@
     (search)="onSearch($event)"
     (loadMore)="onLoadMore()"
     (choose)="onItemChosen($event)"
+    (chooseMany)="onItemsChosen($event)"
     (created)="onItemCreated($event)"
     (cancel)="cancelPicker()"
   />

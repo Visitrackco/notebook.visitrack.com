@@ -83,6 +83,13 @@ export class ListPickerComponent {
   /** Se llegó al final de lo cargado y hay más. */
   readonly loadMore = output<void>();
   readonly choose = output<ListChoice>();
+
+  /** Se marcan varios y se confirman juntos. */
+  readonly multiple = input(false);
+  readonly chooseMany = output<ListChoice[]>();
+
+  /** Los marcados, en el orden en que se marcaron. Sobreviven a la búsqueda. */
+  readonly marcados = signal<readonly ListChoice[]>([]);
   readonly cancel = output<void>();
 
   /** Se acaba de crear un ítem: quien escucha debe recargar y elegirlo. */
@@ -195,8 +202,24 @@ export class ListPickerComponent {
   select(choice: ListChoice): void {
     if (this.avisoDe(choice)) return;
 
+    if (this.multiple()) {
+      this.marcados.update((ya) =>
+        ya.some((c) => c.id === choice.id) ? ya.filter((c) => c.id !== choice.id) : [...ya, choice],
+      );
+      return;
+    }
+
     clearTimeout(this.timer);
     this.choose.emit(choice);
+  }
+
+  estaMarcado(choice: ListChoice): boolean {
+    return this.marcados().some((c) => c.id === choice.id);
+  }
+
+  confirmarMarcados(): void {
+    clearTimeout(this.timer);
+    if (this.marcados().length) this.chooseMany.emit([...this.marcados()]);
   }
 
   /** Por qué no se puede escoger este ítem. Vacío si se puede. */

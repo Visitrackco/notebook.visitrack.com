@@ -279,6 +279,7 @@
             [eliminarDelFlujo]="flujo?.eliminar ?? null"
             [guardarIncompletasDelFlujo]="flujo?.guardarIncompletas ?? null"
             [fotosMasivasDelFlujo]="flujo?.fotosMasivas ?? null"
+            [llenadoMasivoDelFlujo]="flujo?.llenadoMasivo === true"
             [vinculoDelFlujo]="vinculoDe(flujo)"
             [limites]="limitesDe(flujo)"
             [opcionesDelFlujo]="opcionesDe(flujo)"
@@ -298,6 +299,11 @@
             (valueChange)="onValueChange(field, $event)"
             (descriptorsChange)="onDescriptorsChange(field, $event)"
           />
+
+          <!-- La fecha u hora quedó fuera del límite que pone otro campo. -->
+          @if (eng.motivoDeLimite(field); as motivo) {
+            <p class="runner__field-aviso" role="alert">{{ motivo }}</p>
+          }
 
           @if (flujo?.mensaje) {
             <p class="runner__field-aviso">{{ flujo?.mensaje }}</p>

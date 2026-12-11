@@ -128,6 +128,11 @@
             (descriptorsChange)="onDescriptors(level, field, $event)"
           />
 
+          <!-- La fecha u hora quedó fuera del límite que pone otro campo. -->
+          @if (level.engine.motivoDeLimite(field); as motivo) {
+            <p class="row__field-aviso" role="alert">{{ motivo }}</p>
+          }
+
           @if (deLaRegla?.mensaje) {
             <p class="row__field-aviso">{{ deLaRegla?.mensaje }}</p>
           }

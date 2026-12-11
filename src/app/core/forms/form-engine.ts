@@ -39,6 +39,7 @@ import {
   comoLoGuarda,
   comoTexto,
   evaluar,
+  fueraDelLimite,
   leerValor,
   referenciaDetalle,
 } from './flujo-motor';
@@ -1338,6 +1339,10 @@ export class FormEngine {
   private leImporta(campo: string): boolean {
     if (!this.flujo) return false;
 
+    // El que pone el límite de otro desde «Configuración por campo».
+    const deFondo = Object.values(this.flujo.comportamientos ?? {});
+    if (deFondo.some((c) => c?.desdeCampo === campo || c?.hastaCampo === campo)) return true;
+
     if (!this.leidosYEscritos) {
       /*
        * Por `camposDeLaRegla` y no por `camposDeLasReglas`.
@@ -2131,6 +2136,11 @@ export class FormEngine {
     const valores = this.values();
     const salida: Record<string, unknown> = {};
 
+    // La sede y el activo también: desde una fila se piden como los demás.
+    for (const [clave, valor] of Object.entries(valoresDelEntorno(this.inherits))) {
+      salida[`FORMULARIO:${clave}`] = valor;
+    }
+
     for (const [apiId, id] of this.idPorApiId) {
       salida[`FORMULARIO:${apiId}`] = valores.get(id) ?? null;
     }
@@ -2510,6 +2520,9 @@ export class FormEngine {
   private incumpleElPatron(field: FormField): string {
     const estado = this.estadoFlujo().get(field.id);
 
+    const porLimite = this.motivoDeLimite(field);
+    if (porLimite) return porLimite;
+
     if (!estado?.patron || estado.patronExigido !== true) return '';
 
     const valor = this.valueOf(field.id);
@@ -2523,6 +2536,24 @@ export class FormEngine {
     }
 
     return estado.patronMensaje || traducir('campo.formatoInvalido');
+  }
+
+  /**
+   * Por qué una fecha u hora se sale del límite que puso **otro campo**.
+   *
+   * El calendario ya no deja elegirla, pero aquel campo puede cambiar después:
+   * la hora de entrada se corrige y la de salida se queda antes que ella.
+   */
+  motivoDeLimite(field: FormField): string {
+    const estado = this.estadoFlujo().get(field.id);
+    if (!estado?.desdeCampo && !estado?.hastaCampo) return '';
+
+    const cual = fueraDelLimite(this.valueOf(field.id), estado);
+    if (!cual) return '';
+
+    return traducir(cual === 'desde' ? 'campo.limiteDesde' : 'campo.limiteHasta', {
+      n: (cual === 'desde' ? estado.desde : estado.hasta) ?? '',
+    });
   }
 
   /** ¿Está todo lo obligatorio respondido? */

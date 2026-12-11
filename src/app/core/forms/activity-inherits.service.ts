@@ -47,12 +47,15 @@ export class ActivityInheritsService {
    * lista —eso solo pasa dentro de una tabla de detalle, que arma su propia
    * fuente con la fila.
    */
-  async forAnswer(answer: SurveyAnswer, questions: unknown): Promise<InheritedSource> {
+  async forAnswer(answer: SurveyAnswer, questions: unknown, flujo?: unknown): Promise<InheritedSource> {
     // La mayoría de formularios no heredan nada, y buscar la sede sin que nadie
     // vaya a usarla retrasa el dibujado por gusto. La comprobación se hace
     // sobre el esquema en crudo porque es un vistazo a un texto, mucho más
     // barato que recorrer páginas y campos.
-    if (!inheritsAnything(questions)) return {};
+    //
+    // El flujo cuenta igual: una regla que copia de la sede la necesita aunque
+    // ningún campo del formulario herede por su cuenta.
+    if (!inheritsAnything(questions) && !/\b(?:LOC|AST)_/.test(JSON.stringify(flujo ?? ''))) return {};
 
     const user = this.auth.currentUser();
     if (!user) return {};

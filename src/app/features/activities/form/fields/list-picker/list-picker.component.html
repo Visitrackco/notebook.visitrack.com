@@ -97,7 +97,8 @@
               <button
                 type="button"
                 class="picker__item"
-                [class.picker__item--on]="selectedId() === choice.id"
+                [class.picker__item--on]="selectedId() === choice.id || estaMarcado(choice)"
+                [attr.aria-pressed]="multiple() ? estaMarcado(choice) : null"
                 [class.picker__item--used]="isUsed(choice)"
                 [class.picker__item--bloqueado]="!!avisoDe(choice)"
                 [disabled]="!!avisoDe(choice)"
@@ -106,8 +107,14 @@
               >
                 <!-- La inicial ayuda a recorrer una lista larga con la vista:
                      los nombres agrupados por letra se localizan antes. -->
-                <span class="picker__mark" aria-hidden="true">
-                  {{ initialOf(choice.txt) }}
+                <span class="picker__mark" aria-hidden="true" [class.picker__mark--casilla]="multiple()">
+                  @if (multiple()) {
+                    @if (estaMarcado(choice)) {
+                      <vt-icon name="check" [size]="16" />
+                    }
+                  } @else {
+                    {{ initialOf(choice.txt) }}
+                  }
                 </span>
 
                 <span class="picker__text">
@@ -171,6 +178,22 @@
         </div>
       }
     </div>
+
+    <!-- Varios a la vez: se llenan con un solo formulario. -->
+    @if (multiple()) {
+      <div class="picker__masivo">
+        @if (marcados().length) {
+          <button type="button" class="picker__masivo-quitar" (click)="marcados.set([])">
+            {{ 'md.masivoQuitar' | t }}
+          </button>
+          <button type="button" class="picker__masivo-ok" (click)="confirmarMarcados()">
+            {{ 'md.masivoCrear' | t: { n: marcados().length } }}
+          </button>
+        } @else {
+          <span>{{ 'md.masivoAyuda' | t }}</span>
+        }
+      </div>
+    }
 
     <!-- Crear lo que no está. Solo lo decide el permiso del rol: la
          configuración de la lista dice de dónde salen los ítems, no quién puede

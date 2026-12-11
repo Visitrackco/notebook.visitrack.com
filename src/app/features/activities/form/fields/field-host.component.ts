@@ -34,6 +34,7 @@ import {
 } from '../../../../core/forms/form-schema';
 import { FormEngine } from '../../../../core/forms/form-engine';
 import { Flujo, NoRepetirItems } from '../../../../core/forms/flujo-modelo';
+import { partesDeMomento } from '../../../../core/forms/flujo-motor';
 import { GpsReading } from '../../../../core/services/geolocation.service';
 import { CodeScannerComponent } from '../../../../shared/components/code-scanner/code-scanner.component';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -279,6 +280,7 @@ export class FieldHostComponent {
 
   /** El campo de foto que recibe las fotos en bloque, si el flujo lo decidió. */
   readonly fotosMasivasDelFlujo = input<string | null>(null);
+  readonly llenadoMasivoDelFlujo = input(false);
 
   /** Lo que el flujo permite en un campo vinculado (nueva, varias, quitar). */
   readonly vinculoDelFlujo = input<VinculoDelFlujo | null>(null);
@@ -385,8 +387,9 @@ export class FieldHostComponent {
       return hoy;
     }
 
-    const fecha = new Date(texto);
-    return Number.isNaN(fecha.getTime()) ? null : fecha;
+    // Por partes y no con `new Date(texto)`: `2026-12-11` a secas se lee como
+    // UTC, y aquí dejaba elegir el día anterior al límite.
+    return parseDatePart(partesDeMomento(texto).fecha);
   }
 
   /**
@@ -400,11 +403,17 @@ export class FieldHostComponent {
   readonly horaHasta = computed(() => this.aHora(this.limites()?.hasta));
 
   private aHora(valor: string | undefined): Date | null {
-    const texto = (valor ?? '').trim();
-    if (!texto) return null;
+    const limite = partesDeMomento(valor);
+    if (!limite.hora) return null;
 
-    const [h, m] = texto.split(':').map(Number);
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+    // En fecha y hora, la hora solo aprieta el mismo día del límite: al día
+    // siguiente vale cualquiera.
+    if (limite.fecha) {
+      const dia = this.dateValue();
+      if (!dia || formatDate(dia) !== limite.fecha) return null;
+    }
+
+    const [h, m] = limite.hora.split(':').map(Number);
 
     const cuando = new Date();
     cuando.setHours(h, m, 0, 0);
@@ -967,7 +976,8 @@ function parseDatePart(text: string): Date | null {
  */
 function parseTimePart(text: string): Date | null {
   const trimmed = text.trim();
-  const match = /(?:^|T)(\d{2}):(\d{2})/.exec(trimmed);
+  // Con espacio también: así la guarda la app.
+  const match = /(?:^|[T ])(\d{2}):(\d{2})/.exec(trimmed);
   if (!match) return null;
 
   const base = parseDatePart(trimmed) ?? new Date();

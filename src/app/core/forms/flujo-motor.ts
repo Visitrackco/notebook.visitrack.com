@@ -1475,7 +1475,7 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
   const conLimites = (r: Resultado): Resultado => {
     if (!enFila) {
       aplicarLimitesDeCambios(flujo, r, contexto.campos);
-      aplicarComportamientos(flujo, r, contexto.campos);
+      aplicarComportamientos(flujo, r, contexto.campos, r.valoresFinales ?? contexto.valores);
       cerrarTimer(flujo, r);
     }
     return r;
@@ -2299,6 +2299,7 @@ function aplicarComportamientos(
   flujo: Flujo,
   resultado: Resultado,
   campos: Record<ApiId, Campo>,
+  valores: Record<ApiId, unknown>,
 ): void {
   const todos = flujo?.comportamientos;
   if (!todos || typeof todos !== 'object') return;
@@ -2310,14 +2311,12 @@ function aplicarComportamientos(
     const estado = (resultado.campos[id] ??= {});
     const fty = String(campos[id]?.fty ?? '').toLowerCase();
 
-    if (estado.desde === undefined && String(c.desde ?? '').trim()) {
-      const desde = limiteResuelto(c.desde, fty);
-      if (desde !== null) estado.desde = desde;
+    if (estado.desde === undefined && String(c.desdeCampo || c.desde || '').trim()) {
+      anotarLimite(estado, 'desde', c.desde, c.desdeCampo, fty, valores, campos);
     }
 
-    if (estado.hasta === undefined && String(c.hasta ?? '').trim()) {
-      const hasta = limiteResuelto(c.hasta, fty);
-      if (hasta !== null) estado.hasta = hasta;
+    if (estado.hasta === undefined && String(c.hastaCampo || c.hasta || '').trim()) {
+      anotarLimite(estado, 'hasta', c.hasta, c.hastaCampo, fty, valores, campos);
     }
 
     const rango = rangoDeLaAccion(
@@ -2357,6 +2356,9 @@ function aplicarComportamientos(
       estado.fotosMasivas = c.fotosMasivas.trim();
     }
 
+    // Una tabla que deja escoger varios ítems y llenarlos de una.
+    if (estado.llenadoMasivo === undefined && c.llenadoMasivo === true) estado.llenadoMasivo = true;
+
     // Un campo vinculado: qué se permite con sus actividades hijas.
     if (estado.nuevaSiNoDisponible === undefined && c.nuevaSiNoDisponible === true) estado.nuevaSiNoDisponible = true;
     if (estado.variosHijos === undefined && c.variosHijos === true) estado.variosHijos = true;
@@ -2377,6 +2379,113 @@ function limiteResuelto(crudo: unknown, fty: string): string | null {
   const texto = String(crudo ?? '').trim();
   if (!esTokenDelAparato(texto)) return texto;
   return resolverTokenDelAparato(texto, fty, ahoraDelContexto);
+}
+
+/**
+ * Deja anotado el límite de un campo, sea fijo o lo que respondió otro.
+ *
+ * Con otro campo, el límite es su respuesta **en lo que le sirve a este**: de
+ * una fecha y hora, un campo de hora solo mira la hora. Sin respuesta —o si no
+ * tiene esa mitad— no se limita nada.
+ */
+function anotarLimite(
+  estado: EstadoCampo,
+  cual: 'desde' | 'hasta',
+  crudo: unknown,
+  otro: unknown,
+  fty: string,
+  valores: Record<ApiId, unknown>,
+  campos: Record<ApiId, Campo>,
+): void {
+  const apiId = String(otro ?? '').trim();
+
+  if (!apiId) {
+    const fijo = limiteResuelto(crudo, fty);
+    if (fijo !== null) {
+      estado[cual] = fijo;
+      delete estado[cual === 'desde' ? 'desdeCampo' : 'hastaCampo'];
+    }
+    return;
+  }
+
+  const texto = textoDelCampoReferido(apiId, valores, campos);
+  if (texto === null) return;
+
+  const { fecha, hora } = partesDeMomento(texto);
+  const f = (fty || '').toLowerCase();
+
+  const limite = f === 'time'
+    ? hora
+    : f === 'date' || f === 'datediff'
+      ? fecha
+      : [fecha, hora].filter(Boolean).join(' ');
+
+  if (!limite) return;
+
+  estado[cual] = limite;
+  estado[cual === 'desde' ? 'desdeCampo' : 'hastaCampo'] = apiId;
+}
+
+/**
+ * La fecha (`aaaa-mm-dd`) y la hora (`hh:mm`) de un texto; vacía la que falte.
+ *
+ * Entiende lo que guardan la app y el web —`2026-12-11`, `2026-12-11 08:30`,
+ * `2026-12-11T08:30`, `08:30`— y el `dd/mm/aaaa` de la plataforma. Así escritas
+ * se comparan como texto y dan lo mismo en los tres motores.
+ */
+export function partesDeMomento(crudo: unknown): { fecha: string; hora: string } {
+  const texto = String(crudo ?? '').trim();
+  const dos = (n: string) => n.padStart(2, '0');
+
+  const suelta = texto.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (suelta) return { fecha: '', hora: `${dos(suelta[1])}:${suelta[2]}` };
+
+  const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2}))?/);
+  if (iso) {
+    return { fecha: `${iso[1]}-${iso[2]}-${iso[3]}`, hora: iso[4] ? `${dos(iso[4])}:${iso[5]}` : '' };
+  }
+
+  const barras = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[T ](\d{1,2}):(\d{2}))?/);
+  if (barras) {
+    return {
+      fecha: `${barras[3]}-${dos(barras[2])}-${dos(barras[1])}`,
+      hora: barras[4] ? `${dos(barras[4])}:${barras[5]}` : '',
+    };
+  }
+
+  return { fecha: '', hora: '' };
+}
+
+/**
+ * ¿Lo respondido se sale de los límites que puso **otro campo**?
+ *
+ * Devuelve `desde` si es anterior al mínimo, `hasta` si pasa del máximo, y
+ * vacío si está bien o no hay con qué comparar. Solo mira los límites que
+ * salieron de otro campo: ver `EstadoCampo.desdeCampo`.
+ */
+export function fueraDelLimite(
+  valor: unknown,
+  estado: { desde?: string; hasta?: string; desdeCampo?: string; hastaCampo?: string },
+): '' | 'desde' | 'hasta' {
+  const suyo = partesDeMomento(valor);
+  if (!suyo.fecha && !suyo.hora) return '';
+
+  /** Negativo si lo respondido va antes; nulo si no se pueden comparar. */
+  const contra = (limite: string): number | null => {
+    const otro = partesDeMomento(limite);
+
+    if (otro.fecha) {
+      if (!suyo.fecha) return null;
+      if (suyo.fecha !== otro.fecha) return suyo.fecha < otro.fecha ? -1 : 1;
+    }
+
+    if (!otro.hora || !suyo.hora) return otro.fecha ? 0 : null;
+    return suyo.hora === otro.hora ? 0 : suyo.hora < otro.hora ? -1 : 1;
+  };
+
+  if (estado.desdeCampo && (contra(estado.desde ?? '') ?? 0) < 0) return 'desde';
+  if (estado.hastaCampo && (contra(estado.hasta ?? '') ?? 0) > 0) return 'hasta';
+  return '';
 }
 
 /**
@@ -5953,16 +6062,12 @@ function aplicar(
      * en este aparato, no la de cuando se guardó el flujo. Sin ella no se
      * anota nada.
      */
-    case 'limitar-desde': {
-      const desde = limiteResuelto(accion.valor, String(campos[apiId]?.fty ?? ''));
-      if (desde !== null) estado.desde = desde;
+    case 'limitar-desde':
+      anotarLimite(estado, 'desde', accion.valor, accion.valorCampo, String(campos[apiId]?.fty ?? ''), valores, campos);
       break;
-    }
-    case 'limitar-hasta': {
-      const hasta = limiteResuelto(accion.valor, String(campos[apiId]?.fty ?? ''));
-      if (hasta !== null) estado.hasta = hasta;
+    case 'limitar-hasta':
+      anotarLimite(estado, 'hasta', accion.valor, accion.valorCampo, String(campos[apiId]?.fty ?? ''), valores, campos);
       break;
-    }
     case 'dias-permitidos': estado.dias = String(accion.valor ?? ''); break;
 
     /*
@@ -6167,7 +6272,13 @@ function aplicar(
        * ahora de `RESPUESTA:titular.nombre`— sacaba vacío sin decir nada. Para un
        * `apiId` normal devuelve exactamente lo mismo que antes.
        */
-      const copiado = comoTexto(leerValor(accion.origen, valores, campos), campos[accion.origen]);
+      const leido = leerValor(accion.origen, valores, campos);
+
+      // Un dato que la sede o el activo no tienen —o que no llegó, porque no
+      // están descargados— no borra lo que ya se respondió.
+      if (esDelEntorno(accion.origen) && !comoTexto(leido).trim()) break;
+
+      const copiado = loQueSeCopia(leido, campos[accion.origen], campos[apiId]);
       estado.valor = copiado;
       valores[apiId] = copiado;
       break;
@@ -6615,6 +6726,12 @@ export function camposDeLaRegla(regla: Regla): string[] {
 
   const mirarAcciones = (acciones: any[]): void => {
     for (const a of acciones ?? []) {
+      // Un límite que sale de otro campo se mueve cuando aquel cambia.
+      if (a?.accion === 'limitar-desde' || a?.accion === 'limitar-hasta') {
+        anotarCampo(a?.valorCampo);
+        continue;
+      }
+
       const config = typeof a?.valor === 'string' ? leerJson(a.valor) : a?.valor;
 
       if (a?.accion === 'poner-boton') {
@@ -6787,6 +6904,10 @@ export function comoLoGuarda(valor: unknown, campo?: Campo): unknown {
   const opciones = campo?.opt ?? [];
   const texto = comoTexto(valor);
 
+  // Una lista sin opciones en el esquema: lo que ya viene con forma de opción
+  // se deja como está, que no hay contra qué buscarlo.
+  if (!opciones.length && valor !== null && typeof valor === 'object') return valor;
+
   // Vacío es «sin responder», y cada tipo lo dice a su manera. Es lo que
   // escribe la acción de limpiar.
   if (!texto.trim()) return fty === 'checkbox' ? [] : {};
@@ -6802,8 +6923,8 @@ export function comoLoGuarda(valor: unknown, campo?: Campo): unknown {
   if (fty === 'checkbox') {
     // Varias marcadas viajan separadas por coma, que es como las junta
     // `comoTexto` al leerlas.
-    const marcadas = texto
-      .split(',')
+    // Las que vienen como lista se miran una a una: su texto puede llevar coma.
+    const marcadas = (Array.isArray(valor) ? valor.map((v) => comoTexto(v)) : texto.split(','))
       .map((uno) => buscar(uno))
       .filter((o): o is { id?: string; txt?: string } => !!o)
       .map((o) => ({ id: o.id, txt: o.txt }));
@@ -6814,6 +6935,37 @@ export function comoLoGuarda(valor: unknown, campo?: Campo): unknown {
   const opcion = buscar(texto);
 
   return opcion ? { id: opcion.id, txt: opcion.txt } : undefined;
+}
+
+/** ¿Es un dato de la ubicación o del activo de la actividad? */
+function esDelEntorno(apiId: string): boolean {
+  return /^(FORMULARIO:)?(LOC|AST)_/.test(apiId);
+}
+
+/** Los que guardan un objeto y no un texto: copiarlos por su texto los vacía. */
+const COMPUESTOS = new Set([
+  'signature', 'gps', 'addressline', 'address', 'picture', 'audio', 'video', 'file', 'document',
+]);
+
+/**
+ * Lo que se lleva «copiar de», según el tipo del campo que lo recibe.
+ *
+ * Casi todo viaja como texto y [comoLoGuarda] lo convierte al guardar. No
+ * sirve para una firma, un punto del mapa o un archivo, que son un objeto; ni
+ * para una lista sin opciones en el esquema, que no tiene contra qué buscarlo.
+ */
+function loQueSeCopia(valor: unknown, origen?: Campo, destino?: Campo): unknown {
+  const fty = (destino?.fty ?? '').toLowerCase();
+
+  if (valor !== null && typeof valor === 'object') {
+    if (COMPUESTOS.has(fty)) return valor;
+    if (fty === 'checkbox') return Array.isArray(valor) ? valor : [valor];
+
+    const conTexto = !Array.isArray(valor) && (valor as Record<string, unknown>)['txt'] !== undefined;
+    if ((fty === 'radio' || fty === 'dropdownlist') && conTexto) return valor;
+  }
+
+  return comoTexto(valor, origen);
 }
 
 // ── Fórmulas ────────────────────────────────────────────────────────────────

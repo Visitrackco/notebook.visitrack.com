@@ -301,11 +301,12 @@ function text(value: unknown): string {
  * Aquí se sacan con los mismos prefijos que ya usan los valores heredados y las
  * plantillas de PDF, `LOC_` y `AST_`, para no tener dos nomenclaturas.
  *
- * Devuelve texto siempre: el motor compara textos y ya sabe convertir a número
- * o a fecha cuando la condición lo pide.
+ * Los campos propios van tal cual se guardaron y no su texto: un radio, una
+ * firma o un punto del mapa son un objeto, y «copiar de» lo necesita entero. El
+ * motor ya les saca el texto cuando la condición lo pide.
  */
-export function valoresDelEntorno(source: InheritedSource): Record<string, string> {
-  const salida: Record<string, string> = {};
+export function valoresDelEntorno(source: InheritedSource): Record<string, unknown> {
+  const salida: Record<string, unknown> = {};
 
   // Los de la propia tabla: nombre, ciudad, teléfono…
   for (const [clave, def] of Object.entries(DIRECT)) {
@@ -326,14 +327,19 @@ export function valoresDelEntorno(source: InheritedSource): Record<string, strin
     for (const pagina of fieldsOf(record['jsonQuestion'])) {
       for (const campo of fieldsOf((pagina as Record<string, unknown>)?.['fie'])) {
         const c = campo as Record<string, unknown>;
-        const apiId = String(c['apiId'] ?? '').trim();
+        // Sin identificador propio vale el `id`, igual que lo ofrece Module.
+        const apiId = String(c['apiId'] ?? '').trim() || String(c['id'] ?? '').trim();
         if (apiId) definiciones.set(String(c['id'] ?? ''), apiId);
       }
     }
 
     for (const item of fieldsOf(record['jsonValues'])) {
       const apiId = definiciones.get(String(item?.['id'] ?? ''));
-      if (apiId) salida[prefijo + apiId.toUpperCase()] = text(item['val']);
+      if (!apiId) continue;
+
+      // Con sus mayúsculas y sin ellas: Module lo ofrece como está escrito.
+      salida[prefijo + apiId] = item['val'] ?? '';
+      salida[prefijo + apiId.toUpperCase()] = item['val'] ?? '';
     }
   };
 

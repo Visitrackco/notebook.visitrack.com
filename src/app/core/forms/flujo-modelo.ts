@@ -77,6 +77,10 @@ export interface Comportamiento {
   desde?: string;
   hasta?: string;
 
+  /** Lo mismo, pero el límite es lo que responda otro campo. Ver `Accion.valorCampo`. */
+  desdeCampo?: ApiId;
+  hastaCampo?: ApiId;
+
   /** Cuántos caracteres admite un campo de texto. */
   minCaracteres?: number;
   maxCaracteres?: number;
@@ -102,6 +106,12 @@ export interface Comportamiento {
    * foto de la tabla que recibe cada imagen (1-dic-2026). Ver Module.
    */
   fotosMasivas?: string;
+
+  /**
+   * En una tabla (MasterDetail): escoger **varios ítems a la vez**, llenar el
+   * formulario una sola vez y crear una fila por cada uno con lo mismo.
+   */
+  llenadoMasivo?: boolean;
 
   /** Campo vinculado: si la hija no está disponible, permitir comenzar una nueva (2-dic-2026). */
   nuevaSiNoDisponible?: boolean;
@@ -2536,6 +2546,13 @@ export interface Accion {
   origen?: ApiId;
 
   /**
+   * Para `limitar-desde` y `limitar-hasta`: el campo de fecha u hora cuya
+   * respuesta **es** el límite. Manda sobre [valor]. Mientras ese campo no
+   * tenga respuesta no limita nada: no hay con qué.
+   */
+  valorCampo?: ApiId;
+
+  /**
    * Para `avisar`: qué clase de mensaje es. Vacío significa `info`.
    *
    * Va aparte de [valor] y no dentro porque `valor` ya es el texto del aviso en
@@ -2568,6 +2585,17 @@ export interface EstadoCampo {
    */
   desde?: string;
   hasta?: string;
+
+  /**
+   * De qué campo salió el límite, cuando salió de otro campo.
+   *
+   * Con esto quien pinta sabe que ese límite **se exige también al guardar**:
+   * la respuesta de aquel campo puede cambiar después de haber respondido
+   * este. Los límites fijos no se exigen —`HOY` rechazaría al abrir mañana lo
+   * que se respondió bien hoy—. Ver `fueraDelLimite` en el motor.
+   */
+  desdeCampo?: ApiId;
+  hastaCampo?: ApiId;
 
   /** Días de la semana elegibles, del 1 (lunes) al 7. Ver `dias-permitidos`. */
   dias?: string;
@@ -2720,6 +2748,9 @@ export interface EstadoCampo {
    * foto de la tabla que recibe cada imagen (1-dic-2026). Ver Module.
    */
   fotosMasivas?: string;
+
+  /** Escoger varios ítems y llenarlos de una. Ver `Comportamiento.llenadoMasivo`. */
+  llenadoMasivo?: boolean;
 
   /** Campo vinculado: si la hija no está disponible, permitir comenzar una nueva (2-dic-2026). */
   nuevaSiNoDisponible?: boolean;

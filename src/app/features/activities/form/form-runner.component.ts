@@ -999,8 +999,6 @@ export class FormRunnerComponent {
     // El stock, fresco si el formulario mueve inventario (sin esperarlo).
     if (this.inventario.perfilDe(answer.SurveyID)) void this.inventario.sincronizarSiViejo();
 
-    const inherits = await this.inherits.forAnswer(answer, survey.JSONQuestion);
-
     /*
      * El flujo se trae **antes** de armar el motor.
      *
@@ -1010,6 +1008,8 @@ export class FormRunnerComponent {
      * quería evitar.
      */
     const flujo = await this.flujos.paraFormulario(survey.ID);
+
+    const inherits = await this.inherits.forAnswer(answer, survey.JSONQuestion, flujo);
 
     // Entre la espera y aquí el usuario pudo abrir otra actividad. Montar la
     // vieja encima sería peor que no montar nada.

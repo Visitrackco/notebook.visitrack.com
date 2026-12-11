@@ -12,11 +12,13 @@ import {
 
 import { allowsBulkPhotos } from '../../../../../core/config/company-rules';
 import { FormEngine } from '../../../../../core/forms/form-engine';
-import { COLUMNA_DEL_ITEM, Campo, Flujo, NoRepetirItems } from '../../../../../core/forms/flujo-modelo';
+import { COLUMNA_DEL_ITEM, Campo, Flujo, NoRepetirItems, TIPOS_VINCULADOS } from '../../../../../core/forms/flujo-modelo';
 import { itemsAlTope, llaveDeItem } from '../../../../../core/forms/flujo-motor';
 import {
+  AnswerField,
   FieldValue,
   FormField,
+  fileValueOf,
   ResolvedDescriptor,
   splitFileValue,
 } from '../../../../../core/forms/form-schema';
@@ -34,6 +36,8 @@ import {
   DetailConfig,
   MasterDetailSourceService,
 } from '../../../../../core/forms/master-detail-source.service';
+import { filaDelLlenadoMasivo } from '../../../../../core/forms/llenado-masivo';
+import { nuevoGuid } from '../../../../../shared/utils/guid';
 import {
   MasterDetailRow,
   createBlankRow,
@@ -209,6 +213,9 @@ export class MasterDetailFieldComponent {
    * carga en bloque vale para cualquier compañía y formulario.
    */
   readonly fotosMasivasDelFlujo = input<string | null>(null);
+
+  /** Escoger varios ítems y llenarlos de una (comportamiento de la tabla). */
+  readonly llenadoMasivoDelFlujo = input(false);
   readonly readOnly = input(false);
   readonly invalid = input(false);
   readonly answerGuid = input('');
@@ -1010,26 +1017,8 @@ export class MasterDetailFieldComponent {
       return;
     }
 
-    const field = this.field();
+    const row = this.filaDe(choice);
     const src = choice.src ?? {};
-
-    const row = createRow({
-      fieldId: field.id,
-      masterListGuid: String(field.lst ?? ''),
-      itemGuid: choice.id,
-      itemName: choice.txt,
-      readOnly: Boolean(field.rea),
-      updated: field.mobUpd ?? true,
-
-      // La entidad y el catálogo salen del ítem, no del campo: son lo que el
-      // servidor usa para saber a qué apunta la fila.
-      ent: Number(src.ent ?? field.ent ?? 0),
-      item: src.item,
-      baseListGuid: src.lst ?? '',
-      isLocation: src.loc === true,
-      isAsset: src.ass === true,
-      locationItem: this.pickedLocation()?.src?.item,
-    });
 
     this.valueChange.emit([...this.rows(), row]);
 
@@ -1046,6 +1035,128 @@ export class MasterDetailFieldComponent {
     // Se abre en cuanto se crea: elegir el ítem es el primer paso, y lo que
     // sigue es responder su formulario.
     void this.openRow(row, true);
+  }
+
+  /** ¿Se escogen varios ítems a la vez? En el paso de la ubicación, no. */
+  readonly masivo = computed(
+    () => this.llenadoMasivoDelFlujo() && !(this.config()?.origin === 'location-l2' && this.step() === 1),
+  );
+
+  /**
+   * Varios ítems elegidos: se llena uno y los demás quedan igual.
+   *
+   * Las filas de los otros no se crean todavía: si el formulario se descarta,
+   * no tiene que quedar ninguna.
+   */
+  async onItemsChosen(choices: ListChoice[]): Promise<void> {
+    const limite = this.limit();
+    const caben = limite > 0 ? Math.max(0, limite - this.rows().length) : choices.length;
+
+    if (choices.length > caben) {
+      this.closeOverlay();
+      this.feedback.set(traducir('md.masivoCaben', { total: choices.length, n: caben }));
+      return;
+    }
+
+    if (choices.length === 1) return this.onItemChosen(choices[0]);
+
+    const filas = choices.map((choice) => this.filaDe(choice));
+    this.closeOverlay();
+
+    // Los que no se responden entran tal cual.
+    const sinFormulario = filas.filter((_, i) => this.emptySchema() || isLocked(choices[i].src?.item));
+    const [primera, ...resto] = filas.filter((fila) => !sinFormulario.includes(fila));
+
+    this.valueChange.emit([...this.rows(), ...sinFormulario, ...(primera ? [primera] : [])]);
+
+    if (primera) await this.openRow(primera, true, resto);
+  }
+
+  /** La fila recién llenada, repetida en los demás ítems. */
+  private async repetirEn(base: MasterDetailRow, resto: MasterDetailRow[]): Promise<MasterDetailRow[]> {
+    const campos = (this.config()?.schema ?? []).flatMap((pagina) => pagina.fie);
+    const vacios = new Set<string>();
+
+    // Una columna que no se puede repetir se deja por responder en cada una.
+    for (const regla of this.noRepetirDelFlujo() ?? []) {
+      if (esColumnaDelItem(regla.columna)) continue;
+      const campo = campos.find((c) => ((c.apiId ?? '').toString().trim() || c.id) === regla.columna);
+      if (campo) vacios.add(campo.id);
+    }
+
+    const salida: MasterDetailRow[] = [];
+
+    for (const otra of resto) {
+      const fila = filaDelLlenadoMasivo({
+        base,
+        otra,
+        campos,
+        reglas: this.flujo()?.reglas ?? [],
+        tabla: [this.apiIdDelCampo(), this.field().id],
+        vacios,
+      });
+
+      salida.push({ ...fila, JSONValues: await this.conSusArchivos(fila.JSONValues) });
+    }
+
+    if (vacios.size) this.feedback.set(traducir('md.masivoRepetido'));
+
+    return salida;
+  }
+
+  /** Copia lo que no se puede compartir entre filas: archivos y tablas de dentro. */
+  private async conSusArchivos(datos: AnswerField[]): Promise<AnswerField[]> {
+    const salida: AnswerField[] = [];
+
+    for (const dato of datos) {
+      // Una actividad vinculada es una sola: repetida, dos filas la tendrían.
+      if (TIPOS_VINCULADOS.includes(dato.fty)) continue;
+
+      const archivo = fileValueOf(dato);
+
+      if (archivo?.bin) {
+        const bin = await this.binaries.copiarPara(archivo.bin, this.answerGuid(), dato.id);
+        salida.push(bin ? { ...dato, ...splitFileValue(dato.fty, { ...archivo, bin }) } : dato);
+        continue;
+      }
+
+      if (dato.fty === 'masterdetail') {
+        const filas: MasterDetailRow[] = [];
+        for (const fila of readRows(dato.val)) {
+          filas.push({ ...fila, GUID: nuevoGuid(), JSONValues: await this.conSusArchivos(fila.JSONValues ?? []) });
+        }
+        salida.push({ ...dato, val: filas as unknown as FieldValue });
+        continue;
+      }
+
+      salida.push(dato);
+    }
+
+    return salida;
+  }
+
+  /** La fila de un ítem, sin responder todavía. */
+  private filaDe(choice: ListChoice): MasterDetailRow {
+    const field = this.field();
+    const src = choice.src ?? {};
+
+    return createRow({
+      fieldId: field.id,
+      masterListGuid: String(field.lst ?? ''),
+      itemGuid: choice.id,
+      itemName: choice.txt,
+      readOnly: Boolean(field.rea),
+      updated: field.mobUpd ?? true,
+
+      // La entidad y el catálogo salen del ítem, no del campo: son lo que el
+      // servidor usa para saber a qué apunta la fila.
+      ent: Number(src.ent ?? field.ent ?? 0),
+      item: src.item,
+      baseListGuid: src.lst ?? '',
+      isLocation: src.loc === true,
+      isAsset: src.ass === true,
+      locationItem: this.pickedLocation()?.src?.item,
+    });
   }
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -1077,7 +1188,11 @@ export class MasterDetailFieldComponent {
    * El campo se queda montado detrás —oculto, pero vivo— y es quien escribe el
    * resultado de vuelta cuando la fila se cierra.
    */
-  private async openRow(row: MasterDetailRow, fresh: boolean): Promise<void> {
+  private async openRow(
+    row: MasterDetailRow,
+    fresh: boolean,
+    resto: MasterDetailRow[] = [],
+  ): Promise<void> {
     const config = this.config();
     if (!config) return;
 
@@ -1097,7 +1212,7 @@ export class MasterDetailFieldComponent {
       fieldId: this.field().id,
       rowGuid: row.GUID,
       title: this.field().lab,
-      name: row.Name,
+      name: resto.length ? traducir('md.masivoNombre', { item: row.Name, n: resto.length }) : row.Name,
 
       // Lo hereda la tabla que haya dentro de esta fila: sus registros son los
       // ítems que cuelgan del que originó la fila.
@@ -1134,7 +1249,7 @@ export class MasterDetailFieldComponent {
     if (discards) {
       if (fresh) this.valueChange.emit(this.rows().filter((entry) => entry.GUID !== row.GUID));
     } else {
-      this.commit(row, engine);
+      await this.commit(row, engine, resto);
     }
 
     // La vista vuelve al campo salga como salga: guardando, descartando o
@@ -1407,7 +1522,11 @@ export class MasterDetailFieldComponent {
   }
 
   /** Escribe lo respondido en la fila. */
-  private commit(row: MasterDetailRow, engine: FormEngine): void {
+  private async commit(
+    row: MasterDetailRow,
+    engine: FormEngine,
+    resto: MasterDetailRow[] = [],
+  ): Promise<void> {
     /*
      * El flujo de la fila, con el momento «al guardar».
      *
@@ -1452,7 +1571,20 @@ export class MasterDetailFieldComponent {
       ],
     };
 
-    this.valueChange.emit(this.rows().map((entry) => (entry.GUID === updated.GUID ? updated : entry)));
+    const conLaFila = () => this.rows().map((entry) => (entry.GUID === updated.GUID ? updated : entry));
+
+    // Primero la que se llenó: si copiar los archivos de las demás fallara, lo
+    // respondido ya está a salvo.
+    this.valueChange.emit(conLaFila());
+    if (!resto.length) return;
+
+    try {
+      const copias = await this.repetirEn(updated, resto);
+      this.valueChange.emit([...conLaFila(), ...copias]);
+    } catch (error) {
+      console.error('[MasterDetail] no se pudo repetir la fila', error);
+      this.feedback.set(traducir('md.masivoFallo'));
+    }
   }
 
   // ───────────────────────────────────────────────────────────────────────────

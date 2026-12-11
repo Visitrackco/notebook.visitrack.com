@@ -117,7 +117,7 @@ export class FlujoSinPantallaService {
     const survey = await this.surveys.findBySurveyId(String(answer.SurveyID));
     if (!survey) return null;
 
-    const inherits = await this.inherits.forAnswer(answer, survey.JSONQuestion);
+    const inherits = await this.inherits.forAnswer(answer, survey.JSONQuestion, flujo);
     const deFuera = await this.parientes().deFuera(answer, survey);
 
     const engine = new FormEngine({

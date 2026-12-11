@@ -290,6 +290,8 @@ export const textosFormulario = {
   'campo.minCaracteres': ['Escribe al menos {n} caracteres', 'Type at least {n} characters'],
   'campo.minimo': ['El mínimo es {n}', 'The minimum is {n}'],
   'campo.maximo': ['El máximo es {n}', 'The maximum is {n}'],
+  'campo.limiteDesde': ['Debe ser {n} o después', 'Must be {n} or later'],
+  'campo.limiteHasta': ['Debe ser {n} o antes', 'Must be {n} or earlier'],
   'campo.formatoInvalido': ['No tiene el formato que se espera', 'It does not have the expected format'],
   'campo.binFotoAccion': ['Agregar fotografía', 'Add photo'],
   'campo.binFotoHint': [
@@ -397,6 +399,22 @@ export const textosFormulario = {
   'md.soloCaben': [
     'Solo caben {n} registros más: se agregaron las primeras {n} de {total} fotos.',
     'Only {n} more records fit: the first {n} of {total} photos were added.',
+  ],
+  'md.masivoCaben': [
+    'Elegiste {total}, pero solo caben {n} registros más.',
+    'You chose {total}, but only {n} more records fit.',
+  ],
+  'md.masivoNombre': ['{item} y {n} más', '{item} and {n} more'],
+  'md.masivoCrear': ['Llenar {n} registros', 'Fill {n} records'],
+  'md.masivoAyuda': ['Marca uno o varios', 'Select one or more'],
+  'md.masivoQuitar': ['Quitar selección', 'Clear selection'],
+  'md.masivoFallo': [
+    'Se guardó el registro, pero no se pudieron crear los demás. Agrégalos de nuevo.',
+    'The record was saved, but the others could not be created. Add them again.',
+  ],
+  'md.masivoRepetido': [
+    'Se crearon los registros. Falta responder en cada uno el campo que no se puede repetir.',
+    'The records were created. The field that cannot be repeated is still pending in each one.',
   ],
   'md.agregarA': ['Agregar a {nombre}', 'Add to {nombre}'],
   'md.paso1': ['Paso 1 de 2 · Elige la ubicación', 'Step 1 of 2 · Choose the location'],
