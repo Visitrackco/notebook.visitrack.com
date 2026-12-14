@@ -2312,11 +2312,11 @@ function aplicarComportamientos(
     const fty = String(campos[id]?.fty ?? '').toLowerCase();
 
     if (estado.desde === undefined && String(c.desdeCampo || c.desde || '').trim()) {
-      anotarLimite(estado, 'desde', c.desde, c.desdeCampo, fty, valores, campos);
+      anotarLimite(estado, 'desde', c.desde, c.desdeCampo, fty, valores, campos, c.desdeMargen);
     }
 
     if (estado.hasta === undefined && String(c.hastaCampo || c.hasta || '').trim()) {
-      anotarLimite(estado, 'hasta', c.hasta, c.hastaCampo, fty, valores, campos);
+      anotarLimite(estado, 'hasta', c.hasta, c.hastaCampo, fty, valores, campos, c.hastaMargen);
     }
 
     const rango = rangoDeLaAccion(
@@ -2386,7 +2386,8 @@ function limiteResuelto(crudo: unknown, fty: string): string | null {
  *
  * Con otro campo, el límite es su respuesta **en lo que le sirve a este**: de
  * una fecha y hora, un campo de hora solo mira la hora. Sin respuesta —o si no
- * tiene esa mitad— no se limita nada.
+ * tiene esa mitad— no se limita nada. Con [margen] el límite se corre: «dos
+ * días después de lo que diga». Ver `Accion.margen`.
  */
 function anotarLimite(
   estado: EstadoCampo,
@@ -2396,6 +2397,7 @@ function anotarLimite(
   fty: string,
   valores: Record<ApiId, unknown>,
   campos: Record<ApiId, Campo>,
+  margen?: unknown,
 ): void {
   const apiId = String(otro ?? '').trim();
 
@@ -2411,8 +2413,11 @@ function anotarLimite(
   const texto = textoDelCampoReferido(apiId, valores, campos);
   if (texto === null) return;
 
-  const { fecha, hora } = partesDeMomento(texto);
   const f = (fty || '').toLowerCase();
+  const leido = partesDeMomento(texto);
+
+  // Un campo de hora solo mira la hora, también al correrla: no da la vuelta.
+  const { fecha, hora } = conMargen(f === 'time' ? { fecha: '', hora: leido.hora } : leido, margen);
 
   const limite = f === 'time'
     ? hora
@@ -2454,6 +2459,62 @@ export function partesDeMomento(crudo: unknown): { fecha: string; hora: string }
   }
 
   return { fecha: '', hora: '' };
+}
+
+/**
+ * Un margen escrito como `2d`, `-3h` o `30m`, en minutos. Cero si no se
+ * entiende o no hay. Ver `Accion.margen`.
+ */
+export function margenEnMinutos(crudo: unknown): number {
+  const m = String(crudo ?? '').trim().match(/^([+-]?\d+)\s*([dhm])$/i);
+  if (!m) return 0;
+  const n = Number(m[1]);
+  const unidad = m[2].toLowerCase();
+  return n * (unidad === 'd' ? 1440 : unidad === 'h' ? 60 : 1);
+}
+
+/**
+ * Un momento corrido por un margen.
+ *
+ * Con fecha, se cuenta en el calendario (en UTC, para que el cambio de
+ * horario no mueva nada): sin hora solo cuentan los días enteros. Con solo
+ * hora no da la vuelta al día: se queda entre 00:00 y 23:59, porque un
+ * «hasta las 01:00» de un turno que empezó a las 22:00 lo dejaría todo fuera.
+ */
+export function conMargen(
+  p: { fecha: string; hora: string },
+  margen: unknown,
+): { fecha: string; hora: string } {
+  const minutos = margenEnMinutos(margen);
+  if (!minutos) return p;
+
+  const dos = (n: number) => String(n).padStart(2, '0');
+
+  if (p.fecha) {
+    const [a, mes, dia] = p.fecha.split('-').map(Number);
+
+    if (!p.hora) {
+      const dias = Math.trunc(minutos / 1440);
+      if (!dias) return p;
+      const t = new Date(Date.UTC(a, mes - 1, dia + dias));
+      return { fecha: `${t.getUTCFullYear()}-${dos(t.getUTCMonth() + 1)}-${dos(t.getUTCDate())}`, hora: '' };
+    }
+
+    const [h, mi] = p.hora.split(':').map(Number);
+    const t = new Date(Date.UTC(a, mes - 1, dia, h, mi + minutos));
+    return {
+      fecha: `${t.getUTCFullYear()}-${dos(t.getUTCMonth() + 1)}-${dos(t.getUTCDate())}`,
+      hora: `${dos(t.getUTCHours())}:${dos(t.getUTCMinutes())}`,
+    };
+  }
+
+  if (p.hora) {
+    const [h, mi] = p.hora.split(':').map(Number);
+    const total = Math.min(23 * 60 + 59, Math.max(0, h * 60 + mi + minutos));
+    return { fecha: '', hora: `${dos(Math.floor(total / 60))}:${dos(total % 60)}` };
+  }
+
+  return p;
 }
 
 /**
@@ -6063,10 +6124,10 @@ function aplicar(
      * anota nada.
      */
     case 'limitar-desde':
-      anotarLimite(estado, 'desde', accion.valor, accion.valorCampo, String(campos[apiId]?.fty ?? ''), valores, campos);
+      anotarLimite(estado, 'desde', accion.valor, accion.valorCampo, String(campos[apiId]?.fty ?? ''), valores, campos, accion.margen);
       break;
     case 'limitar-hasta':
-      anotarLimite(estado, 'hasta', accion.valor, accion.valorCampo, String(campos[apiId]?.fty ?? ''), valores, campos);
+      anotarLimite(estado, 'hasta', accion.valor, accion.valorCampo, String(campos[apiId]?.fty ?? ''), valores, campos, accion.margen);
       break;
     case 'dias-permitidos': estado.dias = String(accion.valor ?? ''); break;
 

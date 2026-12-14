@@ -81,6 +81,10 @@ export interface Comportamiento {
   desdeCampo?: ApiId;
   hastaCampo?: ApiId;
 
+  /** Cuánto se corre el límite que sale de otro campo. Ver `Accion.margen`. */
+  desdeMargen?: string;
+  hastaMargen?: string;
+
   /** Cuántos caracteres admite un campo de texto. */
   minCaracteres?: number;
   maxCaracteres?: number;
@@ -2551,6 +2555,17 @@ export interface Accion {
    * tenga respuesta no limita nada: no hay con qué.
    */
   valorCampo?: ApiId;
+
+  /**
+   * Para `limitar-desde` y `limitar-hasta` con [valorCampo]: cuánto se corre
+   * ese límite. Un entero con signo y su unidad —`d` días, `h` horas, `m`
+   * minutos—: `2d` es «dos días después de lo que diga», `-3h` «tres horas
+   * antes». Vacío o cero, el límite es la respuesta tal cual.
+   *
+   * En un campo de solo hora no da la vuelta al día: se queda entre 00:00 y
+   * 23:59. En uno de solo fecha cuentan los días enteros.
+   */
+  margen?: string;
 
   /**
    * Para `avisar`: qué clase de mensaje es. Vacío significa `info`.
