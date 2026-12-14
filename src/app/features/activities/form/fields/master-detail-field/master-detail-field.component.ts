@@ -1085,16 +1085,35 @@ export class MasterDetailFieldComponent {
     }
 
     const salida: MasterDetailRow[] = [];
+    const config = this.config();
+
+    /*
+     * El registro de cada ítem (su nombre, su ciudad…) no viaja en la fila: se
+     * trae al abrirla. Sin traerlo aquí, lo heredado de la primera no se
+     * reconocía como heredado y todas quedaban con el nombre del primer ítem.
+     */
+    const conSuRegistro = async (fila: MasterDetailRow): Promise<MasterDetailRow> =>
+      config ? { ...fila, ...(await this.source.infoFor(fila, config)) } : fila;
+    const baseCompleta = await conSuRegistro(base);
 
     for (const otra of resto) {
-      const fila = filaDelLlenadoMasivo({
-        base,
-        otra,
+      const completa = await conSuRegistro(otra);
+      const hecha = filaDelLlenadoMasivo({
+        base: baseCompleta,
+        otra: completa,
         campos,
         reglas: this.flujo()?.reglas ?? [],
         tabla: [this.apiIdDelCampo(), this.field().id],
         vacios,
       });
+
+      // La fila se guarda como nació: sin el registro que se trajo para compararla.
+      const fila: MasterDetailRow = {
+        ...hecha,
+        itemsInfo: otra.itemsInfo,
+        LocationInfo: otra.LocationInfo,
+        AssetInfo: otra.AssetInfo,
+      };
 
       salida.push({ ...fila, JSONValues: await this.conSusArchivos(fila.JSONValues) });
     }
