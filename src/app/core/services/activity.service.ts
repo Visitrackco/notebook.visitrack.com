@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 
+import { ChangeLogService, ELIMINADA_EN_EL_EQUIPO } from '../sync/change-log.service';
 import { resolveCatalogOwnerId } from '../config/company-rules';
 import { Asset, LocationForm, Survey, SurveyAnswer } from '../models/entities.model';
 import {
@@ -189,6 +190,7 @@ export class ActivityService {
   private readonly revisions = inject(DataRevisionService);
   private readonly auth = inject(AuthService);
   private readonly momentosApp = inject(MomentosDeLaAppService);
+  private readonly bitacora = inject(ChangeLogService);
 
   /**
    * Contador que sube con cada cambio en las actividades.
@@ -452,6 +454,17 @@ export class ActivityService {
    */
   async remove(answer: SurveyAnswer): Promise<'deleted' | 'flagged'> {
     const result = await this.answers.remove(answer);
+
+    /*
+     * Si ya había llegado a Visitrack, el borrado queda en su historial
+     * (`ChangesLog`, «Eliminada en el teléfono»): se anota aquí y se sube
+     * enseguida, o en la próxima corrida si no hay conexión. Un borrador que
+     * nunca subió no se anota.
+     */
+    if (result === 'flagged') {
+      await this.bitacora.anotar(answer.GUID, ELIMINADA_EN_EL_EQUIPO);
+      void this.bitacora.enviarPendientes().catch(() => undefined);
+    }
 
     // Los archivos se van con ella en los dos casos: los del servidor ya no le
     // sirven a nadie, y los locales solo ocuparían espacio sin dueño. Se borra

@@ -11,6 +11,7 @@ import { ConnectivityService } from '../services/connectivity.service';
 import { DespachoService } from '../services/despacho.service';
 import { NotifyService } from '../services/notify.service';
 import { AnswerSubmitService } from './answer-submit.service';
+import { ChangeLogService } from './change-log.service';
 import { BinaryUploadService } from './binary-upload.service';
 import { EntityUploadService } from './entity-upload.service';
 import { BinaryVerifyService } from './binary-verify.service';
@@ -97,6 +98,7 @@ export class PendingUploadService {
   private readonly entities = inject(EntityUploadService);
   private readonly verify = inject(BinaryVerifyService);
   private readonly submit = inject(AnswerSubmitService);
+  private readonly bitacora = inject(ChangeLogService);
   private readonly activities = inject(ActivityService);
   private readonly notify = inject(NotifyService);
   private readonly brillantexMail = inject(BrillantexMailService);
@@ -227,6 +229,10 @@ export class PendingUploadService {
          */
         await this.despachos.enviarPendientes(entry.answer.GUID);
       }
+
+      // La bitácora de estados: los borrados de actividades que ya estaban en
+      // Visitrack y no pudieron subir en su momento.
+      await this.bitacora.enviarPendientes().catch(() => 0);
 
       await this.refresh();
 

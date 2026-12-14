@@ -156,6 +156,31 @@ export class UploadApiService {
   }
 
   /**
+   * Sube una fila de la bitácora de estados (`ChangesLog`), como la app.
+   *
+   * `aceptada` es la respuesta del servidor: `false` cuando no tiene esa
+   * actividad, y entonces no hay nada que anotarle.
+   */
+  async createChangeLog(row: Record<string, unknown>): Promise<{ ok: boolean; aceptada: boolean; error?: string }> {
+    try {
+      const response = await firstValueFrom(
+        this.http
+          .put<{ status?: boolean; response?: boolean; error?: string }>(
+            `${this.baseUrl}/createChangeLog`,
+            { ...row, DeviceID: String(row['DeviceID'] ?? '').trim() || this.deviceId },
+            { headers: { 'Content-Type': 'application/json' } },
+          )
+          .pipe(timeout(60_000)),
+      );
+
+      if (response?.status) return { ok: true, aceptada: response.response === true };
+      return { ok: false, aceptada: false, error: response?.error ?? 'El servidor rechazó el cambio.' };
+    } catch (error) {
+      return { ok: false, aceptada: false, error: describe(error) };
+    }
+  }
+
+  /**
    * Crea en Visitrack una ubicación dada de alta en este dispositivo.
    *
    * El cuerpo son los campos que espera `sp_PutLocationFromMobile`, no la fila
