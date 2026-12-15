@@ -52,7 +52,13 @@ export interface PlanConfig {
   /** Cómo se traducen los motivos a los formularios que se habilitan. */
   habilitar:
     | { modo: 'por-texto'; mapa: Record<string, string> }
-    | { modo: 'por-cantidad'; grupos: string[][]; ninguna: string };
+    | {
+        modo: 'por-cantidad';
+        grupos: string[][];
+        ninguna: string;
+        /** Grupos que, sea cual sea la cantidad, solo habilitan su primer formulario; el resto se oculta. */
+        soloElPrimero?: string[][];
+      };
 }
 
 /** Un campo que hay que escribir en la actividad. */
@@ -139,14 +145,18 @@ export const PLANEADOR: PlanConfig = {
     grupos: [
       ['3m6kt1Mvsw', 'A2w2UTl3Vn', 'f1BbFtjS0O', 'KoBupoXoGh', 'w5ELYmaKip',
        'owRXpJhqBx', 'mH8d0XO4nc', 'NokDuQkCIm', 'WKXbkXrR1b', '4069NAn7io'],
-      ['bgJA0LLTKV', 'jk89PX5k0A', '4WbIe1paqy', 'Sk0UfgDwjt', '69Ush8cjXB',
-       'IsbBQN2Mjn', 'lWRwYzN2Hm', 'V3vvGY1MZA', 'Kk2L9hDY72', 'dTyas7r13F'],
       ['1OnIJKJEy8', '5HASsCRAGN', 'uIQ8hEKQjh', 'tOloh0oAGu', '1h7tyzGHVv',
        'icMfrWWF74', 'NAYOoW0Stu', '7kFCzqRiwT', '5aZxFAulu3', 'OLMb4aCKKz'],
       ['0wINUpFRQZ', 'K14goQfhyd', 'N6SBBhuqCz', 'rLlMJVDyiD', 'TsCvqRdzhj',
        'Lr89DdoBkY', 'uEKZ7IU4rY', 'truaJ76QP4', 'zIk6rF4fvJ', 'BhBXU3U4lw'],
     ],
     ninguna: 'NINGUNA',
+    // Visita operativa: solo la primera, se elija 1 o 10 (pedido de
+    // Brillantex, 15-dic-2026). Las otras 9 quedan ocultas.
+    soloElPrimero: [
+      ['bgJA0LLTKV', 'jk89PX5k0A', '4WbIe1paqy', 'Sk0UfgDwjt', '69Ush8cjXB',
+       'IsbBQN2Mjn', 'lWRwYzN2Hm', 'V3vvGY1MZA', 'Kk2L9hDY72', 'dTyas7r13F'],
+    ],
   },
 };
 
@@ -241,7 +251,7 @@ function habilitaciones(config: PlanConfig, motivos: unknown): FieldWrite[] {
 
   // «Ninguna»: se ocultan los primeros de cada grupo en vez de habilitarlos.
   if (texto === config.habilitar.ninguna) {
-    for (const grupo of config.habilitar.grupos) {
+    for (const grupo of [...config.habilitar.grupos, ...(config.habilitar.soloElPrimero ?? [])]) {
       writes.push({ id: grupo[0], val: {}, fty: 'form', hid: true });
     }
 
@@ -249,6 +259,10 @@ function habilitaciones(config: PlanConfig, motivos: unknown): FieldWrite[] {
   }
 
   const cuantas = Number.parseInt(texto || '1', 10);
+
+  for (const grupo of config.habilitar.soloElPrimero ?? []) {
+    grupo.forEach((id, i) => writes.push({ id, val: {}, fty: 'form', hid: i !== 0 }));
+  }
 
   for (let i = 0; i < cuantas; i++) {
     for (const grupo of config.habilitar.grupos) {
