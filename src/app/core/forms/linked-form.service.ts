@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 
 import { Survey, SurveyAnswer } from '../models/entities.model';
 import { SurveyRepository } from '../repositories/entity.repositories';
@@ -53,6 +53,7 @@ export class LinkedFormService {
   private readonly surveys = inject(SurveyRepository);
   private readonly auth = inject(AuthService);
   private readonly revisions = inject(DataRevisionService);
+  private readonly injector = inject(Injector);
 
   /**
    * Qué hay detrás de un campo vinculado.
@@ -183,6 +184,22 @@ export class LinkedFormService {
 
     const value = { gui: child.GUID, tit: survey.Title };
     if (fieldId) await this.enlazarEnElPadre(parent, fieldId, value);
+
+    /*
+     * «Al crear un hijo» en el flujo del padre: corre ahora, con la hija ya
+     * creada y enlazada, y antes de abrirla. Así lo que herede le llega antes
+     * de que nadie la vea. Por el inyector, porque ese servicio depende de
+     * este. Un fallo aquí no frena la hija.
+     */
+    if (fieldId) {
+      try {
+        const { FlujoSinPantallaService } = await import('./flujo-sin-pantalla.service');
+        const padre = (await this.answers.findByGuid(parent.GUID)) ?? parent;
+        await this.injector.get(FlujoSinPantallaService).evaluar(padre, 'nace-hijo', {}, fieldId);
+      } catch (e) {
+        console.warn('[flujo] «al crear un hijo» no se pudo correr', e);
+      }
+    }
 
     return {
       answer: { ...child, ID: Number(id) },

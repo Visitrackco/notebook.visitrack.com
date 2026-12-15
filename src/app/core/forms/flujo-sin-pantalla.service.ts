@@ -96,7 +96,13 @@ export class FlujoSinPantallaService {
    *
    * `null` si no había nada que correr (sin flujo, o sin reglas del momento).
    */
-  async evaluar(answer: SurveyAnswer, momento: 'hijo' | 'timer', extra: Partial<SurveyAnswer> = {}): Promise<LoQueDecidio | null> {
+  async evaluar(
+    answer: SurveyAnswer,
+    momento: 'hijo' | 'nace-hijo' | 'timer',
+    extra: Partial<SurveyAnswer> = {},
+    /** Para `nace-hijo`: el `id` del campo vinculado que se pulsó. */
+    vinculado?: string,
+  ): Promise<LoQueDecidio | null> {
     if (answer.ID == null) return null;
 
     /*
@@ -134,7 +140,12 @@ export class FlujoSinPantallaService {
 
     engine.otroTimerCorriendo = this.timers().otroCorre(answer.GUID);
 
-    if (momento === 'hijo') engine.correrHijo();
+    if (momento === 'nace-hijo') {
+      // Las acciones de hijos solo tocan al hijo del campo que se pulsó.
+      const campo = engine.pages.flatMap((p) => p.fie).find((f) => f.id === vinculado || f.apiId === vinculado);
+      engine.soloVinculado = campo ? (String(campo.apiId ?? '').trim() || campo.id) : (vinculado ?? null);
+      engine.correrNaceHijo();
+    } else if (momento === 'hijo') engine.correrHijo();
     else engine.correrTimer();
 
     /*

@@ -156,7 +156,8 @@ export interface Punto {
  * Quien llama decide cuándo es la primera vez (lo apunta en la actividad); el
  * motor solo filtra las reglas por el momento que le dicen.
  */
-export type Momento = 'crear' | 'abrir' | 'cambia' | 'guardar' | 'hijo' | 'timer';
+/** `nace-hijo`: en el padre, al pulsar un campo vinculado y nacer la hija, antes de abrirla. */
+export type Momento = 'crear' | 'abrir' | 'cambia' | 'guardar' | 'hijo' | 'nace-hijo' | 'timer';
 
 /**
  * Un timer del formulario: una cuenta de minutos que una regla arranca sobre

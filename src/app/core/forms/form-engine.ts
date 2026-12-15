@@ -1173,7 +1173,28 @@ export class FormEngine {
 
   encargosDeHijosAlGuardar(momento: Momento = 'guardar'): readonly Encargo[] {
     const deHijos = new Set(['crear-hijo', 'eliminar-hijo', 'heredar-al-hijo', 'cambiar-estado-hijo', 'escribir-en-hijo']);
-    return (this.encargosPorMomento()[momento] ?? []).filter((e) => deHijos.has(e.que));
+    const solo = this.soloVinculado;
+
+    return (this.encargosPorMomento()[momento] ?? []).filter((e) => {
+      if (!deHijos.has(e.que)) return false;
+      if (!solo) return true;
+
+      // «Al crear un hijo»: solo lo del hijo del campo que se pulsó.
+      const v = e.valor as { vinculado?: string } | null;
+      return String(v?.vinculado ?? '') === solo;
+    });
+  }
+
+  /**
+   * Si se fija, las acciones de hijos solo tocan a este campo vinculado (por
+   * su `apiId`, o su `id` si no tiene). Lo usa «al crear un hijo».
+   */
+  soloVinculado: string | null = null;
+
+  /** «Al crear un hijo»: corre las reglas de ese momento. */
+  correrNaceHijo(): void {
+    if (!this.hayReglasDe('nace-hijo')) return;
+    this.correrFlujo('nace-hijo');
   }
 
   /** Si el flujo cerró el cambio de estado (`modo-auditor`). */
