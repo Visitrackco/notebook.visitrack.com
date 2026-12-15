@@ -1,4 +1,4 @@
-<section class="edit">
+<section class="edit" [class.edit--behind]="rowOpen()">
   <header class="edit__bar">
     <button type="button" class="edit__back" (click)="leave()" [attr.aria-label]="'comun.volver' | t">
       <vt-icon name="chevron" [size]="20" />
@@ -159,3 +159,7 @@
   (goToField)="goToMissing($event)"
   (close)="askingRequired.set(false)"
 />
+
+<!-- La fila abierta de una tabla (MD) de este registro: ruta hija, para que el
+     botón atrás cierre la fila y no el editor. -->
+<router-outlet (activate)="rowOpen.set(true)" (deactivate)="rowOpen.set(false)" />

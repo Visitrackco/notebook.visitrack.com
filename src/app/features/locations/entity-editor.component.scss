@@ -319,3 +319,8 @@
     }
   }
 }
+
+/* Con una fila de tabla abierta, el editor queda montado pero oculto. */
+.edit--behind {
+  display: none;
+}

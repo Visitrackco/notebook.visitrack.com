@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
+import { MasterDetailStackService } from '../activities/form/master-detail-row/master-detail-stack.service';
 
 import { FormEngine } from '../../core/forms/form-engine';
 import { FieldValue, FormField, ResolvedDescriptor, asGeo } from '../../core/forms/form-schema';
@@ -47,7 +48,7 @@ type Subject = 'location' | 'asset';
 @Component({
   selector: 'vt-entity-editor',
   standalone: true,
-  imports: [FieldHostComponent, IconComponent, RequiredDialogComponent, ToTopComponent, TPipe],
+  imports: [FieldHostComponent, IconComponent, RequiredDialogComponent, RouterOutlet, ToTopComponent, TPipe],
   templateUrl: './entity-editor.component.html',
   styleUrl: './entity-editor.component.scss',
 })
@@ -120,10 +121,30 @@ export class EntityEditorComponent {
 
   readonly nameMissing = computed(() => this.submitted() && !this.name().trim());
 
+  private readonly rowStack = inject(MasterDetailStackService);
+
+  /** Hay una fila de tabla abierta encima: el editor se esconde detrás. */
+  readonly rowOpen = signal(false);
+
   constructor() {
     effect(() => {
       const guid = this.guid();
       const asset = this.asset();
+
+      /*
+       * Las filas de las tablas (MD) de este registro son rutas hijas del
+       * editor, como las de una actividad lo son de la actividad: necesitan
+       * saber a dónde volver.
+       */
+      const base =
+        this.subject() === 'asset'
+          ? asset === 'nuevo'
+            ? ['/ubicaciones', guid, 'activo', 'nuevo']
+            : ['/ubicaciones', guid, 'activo', asset, 'editar']
+          : guid
+            ? ['/ubicaciones', guid, 'editar']
+            : ['/ubicaciones', 'nueva'];
+      untracked(() => this.rowStack.setBase(base));
 
       untracked(() => void this.load(guid, asset));
     });

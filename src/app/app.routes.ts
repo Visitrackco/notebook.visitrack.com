@@ -19,6 +19,30 @@ import { PERMISO_SEGUIMIENTO_GEOCERCAS } from './core/services/permisos-de-modul
  * para que el primer arranque descargue solo lo indispensable — algo que
  * importa cuando alguien abre la aplicación por primera vez con mala señal.
  */
+/**
+ * Las pantallas de una tabla de detalle (MD) que no son de una actividad: las
+ * de una ubicación o un activo. Son las mismas de la actividad, colgadas del
+ * editor para que siga montado detrás —y con él el campo que espera la fila—.
+ */
+const FILAS_DE_TABLA: Routes = [
+  {
+    path: 'registro/:trail',
+    title: 'Registro · Visitrack',
+    loadComponent: () =>
+      import('./features/activities/form/master-detail-row/master-detail-row.component').then(
+        (m) => m.MasterDetailRowComponent,
+      ),
+  },
+  {
+    path: 'registros/:panel',
+    title: 'Registros · Visitrack',
+    loadComponent: () =>
+      import('./features/activities/form/master-detail-row/master-detail-list.component').then(
+        (m) => m.MasterDetailListComponent,
+      ),
+  },
+];
+
 export const routes: Routes = [
   {
     path: 'login',
@@ -330,6 +354,8 @@ export const routes: Routes = [
           import('./features/locations/entity-editor.component').then(
             (m) => m.EntityEditorComponent,
           ),
+        // Las tablas (MD) de la ubicación o el activo abren sus filas aquí.
+        children: FILAS_DE_TABLA,
       },
       {
         path: 'ubicaciones/:guid',
@@ -346,6 +372,8 @@ export const routes: Routes = [
           import('./features/locations/entity-editor.component').then(
             (m) => m.EntityEditorComponent,
           ),
+        // Las tablas (MD) de la ubicación o el activo abren sus filas aquí.
+        children: FILAS_DE_TABLA,
       },
 
       /**
@@ -377,6 +405,8 @@ export const routes: Routes = [
           import('./features/locations/entity-editor.component').then(
             (m) => m.EntityEditorComponent,
           ),
+        // Las tablas (MD) de la ubicación o el activo abren sus filas aquí.
+        children: FILAS_DE_TABLA,
       },
       {
         path: 'ubicaciones/:guid/activo/:asset',
@@ -393,6 +423,8 @@ export const routes: Routes = [
           import('./features/locations/entity-editor.component').then(
             (m) => m.EntityEditorComponent,
           ),
+        // Las tablas (MD) de la ubicación o el activo abren sus filas aquí.
+        children: FILAS_DE_TABLA,
       },
 
       /**
