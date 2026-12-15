@@ -3375,6 +3375,10 @@ ${enlace.url}`)) abrir();
       const motorFinal = this.engine();
 
       if (motorFinal) {
+        // Los formularios vinculados que una regla de compañía acaba de
+        // mostrar u ocultar (el Planeador de Brillantex) se escribieron en la
+        // base, no en el motor: se toman de ahí para no deshacerlos.
+        motorFinal.respetarFormsDe((await this.answers.getByKey(answer.ID))?.Fields);
         await this.answers.update(answer.ID, { Fields: JSON.stringify(motorFinal.toAnswerFields()) });
       }
 

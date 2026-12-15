@@ -1270,12 +1270,7 @@ export class FormEngine {
     // Formularios vinculados que una regla mostró u ocultó (el Planeador de
     // Brillantex, por ejemplo): lo guardado en la respuesta manda sobre el
     // `hid` del esquema, igual que en la app móvil.
-    for (const a of stored) {
-      const t = (a.fty ?? '').toString().toLowerCase();
-      if ((t === 'form' || t === 'webform') && typeof a.hid === 'boolean') {
-        this.formsGuardados.set(a.id, !a.hid);
-      }
-    }
+    this.respetarFormsDe(stored);
 
     // Cuántas veces se cambió cada campo, tal como quedó guardado: es lo que
     // deja que `limitar-cambios` siga contando al reabrir la actividad.
@@ -2202,6 +2197,22 @@ export class FormEngine {
     if (guardado !== undefined) return guardado;
 
     return isFieldVisible(field, active);
+  }
+
+  /**
+   * Toma la visibilidad de los formularios vinculados tal como quedó guardada.
+   *
+   * Las reglas de compañía escriben directo en la base, sin pasar por el
+   * motor; quien vaya a volcar el motor encima tiene que llamar a esto antes,
+   * o devolvería los formularios a como los trae el esquema.
+   */
+  respetarFormsDe(raw: unknown): void {
+    for (const a of parseAnswerFields(raw)) {
+      const t = (a.fty ?? '').toString().toLowerCase();
+      if ((t === 'form' || t === 'webform') && typeof a.hid === 'boolean') {
+        this.formsGuardados.set(a.id, !a.hid);
+      }
+    }
   }
 
   /** id → visible, de los formularios vinculados según quedó en la respuesta. */
