@@ -1267,6 +1267,16 @@ export class FormEngine {
     const stored = parseAnswerFields(input.answers);
     const initial = this.buildInitialValues(stored);
 
+    // Formularios vinculados que una regla mostró u ocultó (el Planeador de
+    // Brillantex, por ejemplo): lo guardado en la respuesta manda sobre el
+    // `hid` del esquema, igual que en la app móvil.
+    for (const a of stored) {
+      const t = (a.fty ?? '').toString().toLowerCase();
+      if ((t === 'form' || t === 'webform') && typeof a.hid === 'boolean') {
+        this.formsGuardados.set(a.id, !a.hid);
+      }
+    }
+
     // Cuántas veces se cambió cada campo, tal como quedó guardado: es lo que
     // deja que `limitar-cambios` siga contando al reabrir la actividad.
     for (const a of stored) {
@@ -2183,8 +2193,19 @@ export class FormEngine {
     const dijo = this.estadoFlujo().get(field.id)?.visible;
     if (dijo !== undefined) return dijo;
 
+    return this.visibleSinFlujo(field, active);
+  }
+
+  /** Visibilidad del esquema, salvo un formulario vinculado que una regla mostró u ocultó. */
+  private visibleSinFlujo(field: FormField, active: readonly ActiveSection[]): boolean {
+    const guardado = this.formsGuardados.get(field.id);
+    if (guardado !== undefined) return guardado;
+
     return isFieldVisible(field, active);
   }
+
+  /** id → visible, de los formularios vinculados según quedó en la respuesta. */
+  private readonly formsGuardados = new Map<string, boolean>();
 
   /**
    * Los descriptivos que el flujo quiere en el título.
@@ -2581,7 +2602,7 @@ export class FormEngine {
 
     for (const page of this.pages) {
       for (const field of page.fie) {
-        if (!isFieldVisible(field, active)) continue;
+        if (!this.visibleSinFlujo(field, active)) continue;
         if (!this.acceptsValue(field.fty)) continue;
 
         total++;
@@ -2876,7 +2897,7 @@ export class FormEngine {
       for (const field of page.fie) {
         if (!this.acceptsValue(field.fty)) continue;
 
-        const hidden = !isFieldVisible(field, active);
+        const hidden = !this.visibleSinFlujo(field, active);
         const value = values.get(field.id);
 
         // Los campos ocultos se registran igual, con su marca y su valor vacío.
@@ -2941,7 +2962,7 @@ export class FormEngine {
     for (const page of this.pages) {
       for (const field of page.fie) {
         if (!field.pri) continue;
-        if (!isFieldVisible(field, active)) continue;
+        if (!this.visibleSinFlujo(field, active)) continue;
 
         const value = values.get(field.id);
         if (isEmptyValue(value ?? null)) continue;
