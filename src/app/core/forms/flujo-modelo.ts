@@ -2986,7 +2986,7 @@ export interface EncargoDeHijo {
    * que recibe, ya leído del padre. La misma forma que en la herencia de
    * `crear-actividad`, para que quien siembra sea el mismo código.
    */
-  campos?: { campo: ApiId; valor: string }[];
+  campos?: { campo: ApiId; valor: string; de?: ApiId }[];
   /**
    * Y las tablas y los archivos, como en [HerenciaDeActividad]: una tabla
    * del padre a una del hijo (solo si salen de la misma lista; si no, quien

@@ -5,7 +5,8 @@ import { SurveyRepository } from '../repositories/entity.repositories';
 import { SurveyAnswerRepository } from '../repositories/survey-answer.repository';
 import { AuthService } from '../services/auth.service';
 import { DataRevisionService } from '../sync/data-revision.service';
-import { parseAnswerFields, parseQuestions } from './form-schema';
+import { BinaryStorageService } from '../services/binary-storage.service';
+import { AnswerField, fileValueOf, isFileType, parseAnswerFields, parseQuestions, splitFileValue } from './form-schema';
 import { nuevoGuid } from '../../shared/utils/guid';
 
 /**
@@ -54,6 +55,7 @@ export class LinkedFormService {
   private readonly auth = inject(AuthService);
   private readonly revisions = inject(DataRevisionService);
   private readonly injector = inject(Injector);
+  private readonly binaryStorage = inject(BinaryStorageService);
 
   /**
    * Qué hay detrás de un campo vinculado.
@@ -114,15 +116,16 @@ export class LinkedFormService {
     }
 
     const now = new Date().toISOString();
+    const guidHija = nuevoGuid();
 
     const child: SurveyAnswer = {
-      GUID: nuevoGuid(),
+      GUID: guidHija,
       SurveyID: String(survey.SurveyID),
       UserID: String(user.UserID),
       CompanyID: String(user.CompanyID ?? ''),
 
       Titles: JSON.stringify([{ lab: '[DEF]', val: survey.Title }]),
-      Fields: await this.inheritedFields(parent, survey),
+      Fields: await this.inheritedFields(parent, survey, guidHija),
 
       AnswerID: '',
       Consecutive: '',
@@ -240,7 +243,12 @@ export class LinkedFormService {
    *
    * @returns el JSON listo para guardar, o `''` si no hay nada que heredar.
    */
-  private async inheritedFields(parent: SurveyAnswer, child: Survey): Promise<string> {
+  private async inheritedFields(
+    parent: SurveyAnswer,
+    child: Survey,
+    /** La hija: con ella, los archivos heredados se copian amarrados a ella. */
+    guidHija?: string,
+  ): Promise<string> {
     try {
       const parentSurvey = await this.surveys.findBySurveyId(String(parent.SurveyID));
 
@@ -250,7 +258,7 @@ export class LinkedFormService {
       const values = new Map(parseAnswerFields(parent.Fields).map((entry) => [entry.id, entry]));
 
       // 2. Su estructura, para pasar de identificador a `apiId`.
-      const byApiId = new Map<string, { val: unknown; fty: string }>();
+      const byApiId = new Map<string, AnswerField>();
 
       for (const page of parseQuestions(parentSurvey.JSONQuestion)) {
         for (const field of page.fie) {
@@ -260,14 +268,14 @@ export class LinkedFormService {
           // Sin `apiId` no hay con qué cruzar, y sin valor no hay qué heredar.
           if (!api || !entry) continue;
 
-          byApiId.set(api, { val: entry.val, fty: entry.fty });
+          byApiId.set(api, entry);
         }
       }
 
       if (byApiId.size === 0) return '';
 
       // 3. Los campos del hijo que lo piden.
-      const inherited: { id: string; val: unknown; fty: string; hid: boolean }[] = [];
+      const inherited: { id: string; val: unknown; val1?: unknown; fty: string; hid: boolean }[] = [];
 
       for (const page of parseQuestions(child.JSONQuestion)) {
         for (const field of page.fie) {
@@ -280,10 +288,32 @@ export class LinkedFormService {
 
           if (!source) continue;
 
+          const fty = field.fty || source.fty;
+
+          /*
+           * Un archivo: el mismo contenido, pero suyo (16-dic-2026). Apuntar al
+           * del padre se ve, pero nunca sube con la hija. Si no se puede
+           * copiar, el campo queda en blanco.
+           */
+          if (isFileType(fty)) {
+            const archivo = fileValueOf(source);
+            const nuevo = archivo?.bin && guidHija ? await this.binaryStorage.copiarPara(archivo.bin, guidHija, field.id) : null;
+            if (!archivo || !nuevo) continue;
+
+            inherited.push({
+              id: field.id,
+              ...splitFileValue(fty, { ...archivo, bin: nuevo, deBin: archivo.bin } as typeof archivo),
+              fty,
+              hid: Boolean((field as { hid?: unknown }).hid),
+            });
+            continue;
+          }
+
           inherited.push({
             id: field.id,
             val: source.val,
-            fty: field.fty || source.fty,
+            ...(source.val1 !== undefined ? { val1: source.val1 } : {}),
+            fty,
             hid: Boolean((field as { hid?: unknown }).hid),
           });
         }

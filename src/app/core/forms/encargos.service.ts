@@ -30,6 +30,7 @@ import {
   FieldValue,
   FormField,
   fileValueOf,
+  isFileType,
   parseAnswerFields,
   parseQuestions,
   splitFileValue,
@@ -197,7 +198,7 @@ export class EncargosDelFlujoService {
 
         const herencia: HerenciaDeActividad = {
           formulario: String(survey.SurveyID),
-          campos: (pedido.campos ?? []).map((c) => ({ campo: c.campo, valor: c.valor })),
+          campos: (pedido.campos ?? []).map((c) => ({ campo: c.campo, valor: c.valor, de: c.de })),
           tablas: pedido.tablas ?? [],
           binarios: pedido.binarios ?? [],
         };
@@ -392,6 +393,37 @@ export class EncargosDelFlujoService {
    * no es lo mismo que en el teléfono. Se dice en la consola en vez de
    * callarse: una foto que parece heredada y no llega es peor que no heredarla.
    */
+  /**
+   * Un archivo del padre, amarrado a la hija: el mismo contenido con GUID y
+   * registro propios. Si la hija ya tiene la copia de ese mismo archivo
+   * (`deBin`), se deja: copiarlo otra vez lo subiría de nuevo.
+   */
+  async archivoParaLaHija(
+    entradaPadre: AnswerField,
+    guidHija: string,
+    campoHijo: FormField,
+    actual?: AnswerField,
+  ): Promise<AnswerField | null> {
+    const archivo = fileValueOf(entradaPadre);
+    if (!archivo?.bin) return null;
+
+    const yaTiene = actual ? fileValueOf(actual) : null;
+    if (yaTiene?.bin && (yaTiene as { deBin?: string }).deBin === archivo.bin) {
+      return { ...actual!, id: campoHijo.id, fty: campoHijo.fty, hid: !!campoHijo.hid };
+    }
+
+    const nuevo = await this.binaryStorage.copiarPara(archivo.bin, guidHija, campoHijo.id);
+    if (!nuevo) return null;
+
+    const copia = { ...archivo, bin: nuevo, deBin: archivo.bin };
+    return {
+      id: campoHijo.id,
+      ...splitFileValue(campoHijo.fty, copia),
+      fty: campoHijo.fty,
+      hid: !!campoHijo.hid,
+    };
+  }
+
   async sembrarHerencia(
     hija: SurveyAnswer,
     survey: Survey,
@@ -418,11 +450,45 @@ export class EncargosDelFlujoService {
 
       const entradas: AnswerField[] = [];
 
+      // Lo que la hija ya tiene, para no volver a copiar un archivo que ya
+      // heredó (con «Mantener la hija al día» esto corre a cada cambio).
+      const actualHija = hija.ID != null ? await this.answers.findByGuid(hija.GUID) : null;
+      const deLaHija = new Map(parseAnswerFields((actualHija ?? hija).Fields).map((e) => [e.id, e]));
+
       for (const pedido of campos) {
         const campo = delHijo.get(String(pedido.campo ?? '').trim());
 
         if (!campo) {
           console.warn('[flujo] el formulario hijo no tiene el campo', pedido.campo);
+          continue;
+        }
+
+        /*
+         * Tal cual, cuando sale de un campo del padre del mismo tipo (16-dic-2026).
+         *
+         * El motor deja todo como texto, y eso rompía lo que no es texto: un
+         * GPS llegaba como «lat, lng» y una foto como su nombre. Aquí se toma la
+         * respuesta del padre entera; los archivos, además, se copian con GUID
+         * propio colgando de la hija.
+         */
+        const de = String((pedido as { de?: unknown }).de ?? '').trim();
+        const campoPadre = de ? delPadre.get(de) : undefined;
+        const entradaPadre = campoPadre ? respuestas.get(campoPadre.id) : undefined;
+
+        if (campoPadre && entradaPadre && seHeredaTalCual(campoPadre, campo)) {
+          if (isFileType(campo.fty)) {
+            const tal = await this.archivoParaLaHija(entradaPadre, hija.GUID, campo, deLaHija.get(campo.id));
+            if (tal) entradas.push(tal);
+          } else {
+            const copia = JSON.parse(JSON.stringify(entradaPadre)) as AnswerField;
+            entradas.push({
+              id: campo.id,
+              val: copia.val,
+              ...(copia.val1 !== undefined ? { val1: copia.val1 } : {}),
+              fty: campo.fty,
+              hid: !!campo.hid,
+            });
+          }
           continue;
         }
 
@@ -532,22 +598,14 @@ export class EncargosDelFlujoService {
         }
 
         const respuesta = respuestas.get(campoPadre.id);
-        const archivo = respuesta ? fileValueOf(respuesta) : null;
-        if (!archivo?.bin) continue;
+        if (!respuesta) continue;
 
-        const nuevo = await this.binaryStorage.copiarPara(archivo.bin, hija.GUID, campoHijo.id);
-        if (!nuevo) {
+        const tal = await this.archivoParaLaHija(respuesta, hija.GUID, campoHijo, deLaHija.get(campoHijo.id));
+        if (!tal) {
           console.warn('[flujo] el archivo del padre no está en este navegador; no se copia', pedido.de);
           continue;
         }
-
-        const copia = { ...archivo, bin: nuevo };
-        entradas.push({
-          id: campoHijo.id,
-          ...splitFileValue(campoHijo.fty, copia),
-          fty: campoHijo.fty,
-          hid: !!campoHijo.hid,
-        });
+        entradas.push(tal);
       }
 
       if (!entradas.length) return;
@@ -761,4 +819,28 @@ export class EncargosDelFlujoService {
       });
     }
   }
+}
+
+/**
+ * ¿El valor del padre pasa al hijo tal cual, sin volverlo texto? Cuando los dos
+ * campos son del mismo tipo (un archivo pasa a cualquier campo de archivo).
+ * Menos las opciones propias de cada formulario —radio, casillas y listas sin
+ * lista común—, que se casan por el texto como siempre, y las tablas y los
+ * vinculados, que tienen su propio camino. Gemelo de `_seHeredaTalCual` en la app.
+ */
+function seHeredaTalCual(padre: FormField, hijo: FormField): boolean {
+  const fPadre = String(padre.fty ?? '').toLowerCase();
+  const fHijo = String(hijo.fty ?? '').toLowerCase();
+
+  if (isFileType(fPadre) && isFileType(fHijo)) return true;
+  if (fPadre !== fHijo) return false;
+  if (['masterdetail', 'form', 'linkedform', 'webform', 'page'].includes(fHijo)) return false;
+
+  if (['radio', 'checkbox', 'dropdownlist', 'dropdown'].includes(fHijo)) {
+    const lPadre = String((padre as { lst?: unknown }).lst ?? '').trim();
+    const lHijo = String((hijo as { lst?: unknown }).lst ?? '').trim();
+    return !!lPadre && lPadre === lHijo;
+  }
+
+  return true;
 }

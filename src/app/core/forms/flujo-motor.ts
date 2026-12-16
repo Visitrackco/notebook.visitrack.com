@@ -3541,7 +3541,7 @@ export function herenciaDeActividad(
    * todo lo demás del flujo —manda lo último que se ejecuta— y en el sitio
    * donde se escribió primero, para que la lista no baile al editarla.
    */
-  const porCampo = new Map<string, { campo: ApiId; valor: string }>();
+  const porCampo = new Map<string, { campo: ApiId; valor: string; de?: ApiId }>();
 
   for (const entrada of (config['campos'] as CampoHeredado[]) ?? []) {
     if (!entrada || typeof entrada !== 'object') continue;
@@ -3561,7 +3561,10 @@ export function herenciaDeActividad(
     // anterior sobre el mismo campo: manda la última que **resuelve a algo**.
     if (!texto.trim()) continue;
 
-    porCampo.set(campo, { campo, valor: texto });
+    // `de` viaja también: quien siembra conoce los dos esquemas y, si los dos
+    // campos son del mismo tipo, copia la respuesta del padre tal cual (un
+    // GPS, una foto) en vez de este texto.
+    porCampo.set(campo, de ? { campo, valor: texto, de } : { campo, valor: texto });
   }
 
   const tablas: TablaHeredada[] = [];
