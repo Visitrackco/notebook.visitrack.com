@@ -24,7 +24,7 @@ import { DespachoService } from '../services/despacho.service';
 import { PushFlujoService } from '../services/push-flujo.service';
 import { PendingUploadService } from '../sync/pending-upload.service';
 import { FormEngine } from './form-engine';
-import { EncargoDeHijo, HerenciaDeActividad, Momento } from './flujo-modelo';
+import { Encargo, EncargoDeHijo, HerenciaDeActividad, Momento } from './flujo-modelo';
 import {
   AnswerField,
   FieldValue,
@@ -144,8 +144,10 @@ export class EncargosDelFlujoService {
     answer: SurveyAnswer,
     survey: Survey,
     momento: Momento = 'guardar',
+    /** Solo estos, en vez de los que dejó el motor en ese momento. */
+    soloEstos?: readonly Encargo[],
   ): Promise<void> {
-    const encargos = engine.encargosDeHijosAlGuardar(momento);
+    const encargos = soloEstos ?? engine.encargosDeHijosAlGuardar(momento);
 
     /*
      * Que se vea qué pidió el flujo y qué pasó con cada cosa.

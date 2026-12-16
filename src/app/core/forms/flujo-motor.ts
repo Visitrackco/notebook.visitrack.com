@@ -5291,6 +5291,8 @@ function aplicar(
       // Heredar puede crear la hija si falta: lo decide quien escribió la regla.
       // Con eso, la acción vale aunque no traiga nada que heredar: crea.
       if (accion.accion === 'heredar-al-hijo' && config['crearSiFalta'] === true) valor.crearSiFalta = true;
+      // «Mantener la hija al día»: también al cambiar el padre y al volver a abrir la hija.
+      if (accion.accion === 'heredar-al-hijo' && config['alDia'] === true) valor.alDia = true;
 
       const hayAlgo = !!(valor.campos?.length || valor.tablas?.length || valor.binarios?.length);
       if (accion.accion === 'heredar-al-hijo' && !hayAlgo && !valor.crearSiFalta) return;

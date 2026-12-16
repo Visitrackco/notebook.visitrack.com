@@ -21,7 +21,7 @@ import { SurveyAnswerRepository } from '../repositories/survey-answer.repository
 import { ActivityService } from '../services/activity.service';
 import { ActivityInheritsService } from './activity-inherits.service';
 import { EncargosDelFlujoService } from './encargos.service';
-import { EstadoDelTimer, Flujo, Momento } from './flujo-modelo';
+import { Encargo, EncargoDeHijo, EstadoDelTimer, Flujo, Momento } from './flujo-modelo';
 import { FlujoService } from './flujo.service';
 import { FormEngine, leerTimer } from './form-engine';
 import { timerHuerfano, timerParado } from './flujo-motor';
@@ -89,6 +89,101 @@ export class FlujoSinPantallaService {
       (r) => r.activa !== false && (r.cuando?.includes(momento) || (momento === 'timer' && !!r.timer)),
     );
     return tiene ? flujo : null;
+  }
+
+  /** Las herencias «al día» que esperan su respiro, por GUID del padre. */
+  private readonly herenciasPendientes = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** ¿El flujo tiene alguna «heredar al hijo» con «Mantener la hija al día»? */
+  private tieneHerenciaAlDia(flujo: Flujo | null): boolean {
+    if (!flujo) return false;
+    const texto = JSON.stringify(flujo);
+    return texto.includes('heredar-al-hijo') && /alDia\\*"\s*:\s*true/.test(texto);
+  }
+
+  /**
+   * «Mantener la hija al día» mientras se diligencia el padre: con un respiro
+   * de segundo y medio, para no montar el motor en cada tecla. Lo llama la
+   * pantalla después de escribir las respuestas en la base.
+   */
+  heredarAlDiaLuego(guidPadre: string): void {
+    if (!guidPadre) return;
+    const antes = this.herenciasPendientes.get(guidPadre);
+    if (antes) clearTimeout(antes);
+
+    this.herenciasPendientes.set(
+      guidPadre,
+      setTimeout(() => {
+        this.herenciasPendientes.delete(guidPadre);
+        this.heredarAlDia(guidPadre).catch((e) => console.warn('[flujo] la hija no se pudo poner al día', e));
+      }, 1500),
+    );
+  }
+
+  /** Lo pendiente corre ya y se espera: al volver a pulsar el vinculado. */
+  async heredarAlDiaYa(guidPadre: string): Promise<void> {
+    const antes = this.herenciasPendientes.get(guidPadre);
+    if (antes) clearTimeout(antes);
+    this.herenciasPendientes.delete(guidPadre);
+
+    try {
+      await this.heredarAlDia(guidPadre);
+    } catch (e) {
+      console.warn('[flujo] la hija no se pudo poner al día', e);
+    }
+  }
+
+  /**
+   * Corre «al guardar» y «al crear un hijo» **solo para decidir**, sobre un
+   * motor aparte, y ejecuta únicamente las «heredar campos a la actividad
+   * hija» que llevan «Mantener la hija al día», con sus condiciones. Nada
+   * más: ni estados, ni correos, ni campos del padre. Nunca crea la hija.
+   */
+  private async heredarAlDia(guidPadre: string): Promise<void> {
+    const answer = await this.answers.findByGuid(guidPadre);
+    if (!answer || answer.ID == null) return;
+
+    const flujo = await this.flujos.paraFormulario(answer.SurveyID);
+    if (!this.tieneHerenciaAlDia(flujo)) return;
+
+    const survey = await this.surveys.findBySurveyId(String(answer.SurveyID));
+    if (!survey) return;
+
+    const inherits = await this.inherits.forAnswer(answer, survey.JSONQuestion, flujo);
+    const deFuera = await this.parientes().deFuera(answer, survey);
+
+    const engine = new FormEngine({
+      questions: survey.JSONQuestion,
+      answers: answer.Fields,
+      inherits,
+      flujo,
+      primeraVez: false,
+      valoresDeFuera: deFuera.valores,
+      camposDeFuera: deFuera.campos,
+      timer: leerTimer(answer.Timer),
+      estado: String(answer.Status ?? ''),
+    });
+    engine.otroTimerCorriendo = this.timers().otroCorre(answer.GUID);
+
+    engine.revisarFlujoAlGuardar();
+    engine.correrNaceHijo();
+
+    const pedidos: Encargo[] = [];
+    for (const momento of ['guardar', 'nace-hijo'] as const) {
+      for (const e of engine.encargosDeHijosAlGuardar(momento)) {
+        if (e.que !== 'heredar-al-hijo') continue;
+        const valor = e.valor as EncargoDeHijo | null;
+        if (!valor?.alDia) continue;
+
+        const { crearSiFalta: _nunca, ...sinCrear } = valor;
+        const pedido = { ...e, valor: sinCrear } as Encargo;
+        if (!pedidos.some((p) => JSON.stringify(p.valor) === JSON.stringify(pedido.valor))) pedidos.push(pedido);
+      }
+    }
+
+    if (!pedidos.length) return;
+    await this.encargos().aplicarEncargosDeHijos(engine, answer, survey, 'guardar', pedidos);
+    console.log(`[flujo] hija al día desde ${guidPadre}: ${pedidos.length} herencias`);
   }
 
   /**

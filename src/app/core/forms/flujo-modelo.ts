@@ -2997,6 +2997,12 @@ export interface EncargoDeHijo {
   binarios?: BinarioHeredado[];
   /** Para `heredar-al-hijo`: si la hija no existe, crearla y sembrarla. */
   crearSiFalta?: boolean;
+  /**
+   * Para `heredar-al-hijo`: «Mantener la hija al día» (16-dic-2026). La hija
+   * que ya existe también recibe lo heredado al cambiar el padre y al volver
+   * a pulsar el campo vinculado. Ver `FlujoSinPantallaService.heredarAlDia`.
+   */
+  alDia?: boolean;
 }
 
 export interface Encargo {

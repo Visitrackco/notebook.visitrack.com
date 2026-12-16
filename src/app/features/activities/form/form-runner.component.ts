@@ -36,6 +36,7 @@ import { EncargosDelFlujoService, claveDeDespacho } from '../../../core/forms/en
 import { TimerGlobalService } from '../../../core/forms/timer-global.service';
 import { EncargoDeHijo } from '../../../core/forms/flujo-modelo';
 import { LinkedFormService } from '../../../core/forms/linked-form.service';
+import { FlujoSinPantallaService } from '../../../core/forms/flujo-sin-pantalla.service';
 import { BinaryStorageService } from '../../../core/services/binary-storage.service';
 import { ActivityService } from '../../../core/services/activity.service';
 import { MomentosDeLaAppService } from '../../../core/geocercas/momentos-de-la-app.service';
@@ -154,6 +155,7 @@ export class FormRunnerComponent {
   private readonly linked = inject(LinkedFormService);
   private readonly binaryStorage = inject(BinaryStorageService);
   private readonly autosave = inject(AutosaveService);
+  private readonly sinPantalla = inject(FlujoSinPantallaService);
   private readonly flujos = inject(FlujoService);
   private readonly detalles = inject(MasterDetailSourceService);
   private readonly pendingUploads = inject(PendingUploadService);
@@ -2304,6 +2306,9 @@ export class FormRunnerComponent {
       // Con lo escrito ya en la base, el padre se entera —si esta actividad
       // es hija de otra— sin esperar a que se guarde.
       this.avisarAlPadreLuego();
+
+      // Y las hijas con «Mantener la hija al día» reciben lo que cambió aquí.
+      if (this.flujoDelFormulario()) this.sinPantalla.heredarAlDiaLuego(this.answer().GUID);
     });
   }
 

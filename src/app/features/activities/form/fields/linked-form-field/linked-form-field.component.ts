@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 
 import { FieldValue, FormField } from '../../../../../core/forms/form-schema';
 import { LinkedFormService } from '../../../../../core/forms/linked-form.service';
+import { FlujoSinPantallaService } from '../../../../../core/forms/flujo-sin-pantalla.service';
+import { AutosaveService } from '../../../../../core/services/autosave.service';
 import { SurveyAnswer } from '../../../../../core/models/entities.model';
 import { SurveyAnswerRepository } from '../../../../../core/repositories/survey-answer.repository';
 import { DispatchStatusRepository } from '../../../../../core/repositories/entity.repositories';
@@ -49,6 +51,8 @@ export class LinkedFormFieldComponent {
   private readonly answers = inject(SurveyAnswerRepository);
   private readonly dispatch = inject(DispatchStatusRepository);
   private readonly router = inject(Router);
+  private readonly sinPantalla = inject(FlujoSinPantallaService);
+  private readonly autosave = inject(AutosaveService);
 
   readonly field = input.required<FormField>();
   readonly value = input<FieldValue>(null);
@@ -193,6 +197,10 @@ export class LinkedFormFieldComponent {
       const existing = this.child();
 
       if (existing) {
+        // «Mantener la hija al día»: con lo último del padre ya escrito, la
+        // hija se vuelve a llenar antes de abrirla.
+        await this.autosave.flush(`form:${this.parentGuid()}`);
+        await this.sinPantalla.heredarAlDiaYa(this.parentGuid());
         await this.goTo(existing);
         return;
       }
