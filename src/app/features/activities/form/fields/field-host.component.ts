@@ -282,6 +282,9 @@ export class FieldHostComponent {
   readonly fotosMasivasDelFlujo = input<string | null>(null);
   readonly llenadoMasivoDelFlujo = input(false);
 
+  /** Tabla que no deja repetir ítems. Ver `Comportamiento.sinRepetirItems`. */
+  readonly sinRepetirDelFlujo = input(false);
+
   /** Lo que el flujo permite en un campo vinculado (nueva, varias, quitar). */
   readonly vinculoDelFlujo = input<VinculoDelFlujo | null>(null);
 

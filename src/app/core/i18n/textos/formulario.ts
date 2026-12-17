@@ -667,6 +667,8 @@ export const textosFormulario = {
   'flujo.avisoVacio': ['El aviso no dice nada.', 'The notification is empty.'],
   'flujo.itemRepetido': ['«{item}» se escogió {veces} veces y solo se permite {max}.', '“{item}” was chosen {veces} times and only {max} is allowed.'],
   'md.itemAlTope': ['Ya se escogió el máximo ({n})', 'Maximum already chosen ({n})'],
+  'md.yaElegido': ['ya en la tabla', 'already in the table'],
+  'md.yaElegidoAviso': ['Ya seleccionaste «{item}». Esta tabla no deja repetir ítems.', 'You already selected “{item}”. This table does not allow repeated items.'],
   'md.itemAlTopeFila': ['«{item}» ya se escogió el máximo de veces ({n}) en otros registros. Escoge otro.', '“{item}” was already chosen the maximum number of times ({n}) in other records. Choose another one.'],
 
   // ── Inventario (stock de las listas de productos) ─────────────────────────

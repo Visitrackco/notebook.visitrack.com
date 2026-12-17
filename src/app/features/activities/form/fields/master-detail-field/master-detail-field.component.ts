@@ -13,7 +13,7 @@ import {
 import { allowsBulkPhotos } from '../../../../../core/config/company-rules';
 import { FormEngine } from '../../../../../core/forms/form-engine';
 import { COLUMNA_DEL_ITEM, Campo, Flujo, NoRepetirItems, TIPOS_VINCULADOS } from '../../../../../core/forms/flujo-modelo';
-import { itemsAlTope, llaveDeItem } from '../../../../../core/forms/flujo-motor';
+import { itemDeFila, itemsAlTope, llaveDeItem } from '../../../../../core/forms/flujo-motor';
 import {
   AnswerField,
   FieldValue,
@@ -216,6 +216,25 @@ export class MasterDetailFieldComponent {
 
   /** Escoger varios ítems y llenarlos de una (comportamiento de la tabla). */
   readonly llenadoMasivoDelFlujo = input(false);
+
+  /**
+   * No dejar escoger dos veces el mismo ítem (Comportamientos de Module). El
+   * selector pinta marcados los que ya tienen fila y avisa al tocarlos.
+   */
+  readonly sinRepetirDelFlujo = input(false);
+
+  /** Los ítems que ya tienen fila, por su llave, si la tabla no deja repetir. */
+  readonly yaElegidos = computed<Record<string, true>>(() => {
+    const salida: Record<string, true> = {};
+    if (!this.sinRepetirDelFlujo()) return salida;
+    if (this.config()?.origin === 'location-l2' && this.step() === 1) return salida;
+
+    for (const fila of this.rows()) {
+      const { id } = itemDeFila(fila as unknown as Record<string, unknown>, '');
+      if (id) salida[llaveDeItem(id)] = true;
+    }
+    return salida;
+  });
   readonly readOnly = input(false);
   readonly invalid = input(false);
   readonly answerGuid = input('');
@@ -1007,6 +1026,12 @@ export class MasterDetailFieldComponent {
     // selector y elegir puede haberse llenado desde otra parte.
     if (this.atLimit()) {
       this.feedback.set(traducir('md.admiteMaximo', { n: this.limit() }));
+      return;
+    }
+
+    // La tabla no deja repetir ítems y este ya tiene fila.
+    if (this.yaElegidos()[llaveDeItem(choice.id)]) {
+      this.feedback.set(traducir('md.yaElegidoAviso', { item: choice.txt }));
       return;
     }
 

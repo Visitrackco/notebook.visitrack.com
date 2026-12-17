@@ -117,6 +117,12 @@ export interface Comportamiento {
    */
   llenadoMasivo?: boolean;
 
+  /**
+   * En una tabla: no dejar escoger dos veces el mismo ítem. El que ya tiene
+   * fila sale marcado en el selector y avisa al tocarlo (17-dic-2026).
+   */
+  sinRepetirItems?: boolean;
+
   /** Campo vinculado: si la hija no está disponible, permitir comenzar una nueva (2-dic-2026). */
   nuevaSiNoDisponible?: boolean;
 
@@ -2767,6 +2773,12 @@ export interface EstadoCampo {
 
   /** Escoger varios ítems y llenarlos de una. Ver `Comportamiento.llenadoMasivo`. */
   llenadoMasivo?: boolean;
+
+  /**
+   * En una tabla: no dejar escoger dos veces el mismo ítem. El que ya tiene
+   * fila sale marcado en el selector y avisa al tocarlo (17-dic-2026).
+   */
+  sinRepetirItems?: boolean;
 
   /** Campo vinculado: si la hija no está disponible, permitir comenzar una nueva (2-dic-2026). */
   nuevaSiNoDisponible?: boolean;

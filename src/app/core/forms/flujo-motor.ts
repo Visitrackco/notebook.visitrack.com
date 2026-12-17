@@ -2359,6 +2359,9 @@ function aplicarComportamientos(
     // Una tabla que deja escoger varios ítems y llenarlos de una.
     if (estado.llenadoMasivo === undefined && c.llenadoMasivo === true) estado.llenadoMasivo = true;
 
+    // Una tabla que no deja repetir ítems.
+    if (estado.sinRepetirItems === undefined && c.sinRepetirItems === true) estado.sinRepetirItems = true;
+
     // Un campo vinculado: qué se permite con sus actividades hijas.
     if (estado.nuevaSiNoDisponible === undefined && c.nuevaSiNoDisponible === true) estado.nuevaSiNoDisponible = true;
     if (estado.variosHijos === undefined && c.variosHijos === true) estado.variosHijos = true;

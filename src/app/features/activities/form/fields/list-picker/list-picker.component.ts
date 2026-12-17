@@ -54,6 +54,16 @@ export class ListPickerComponent {
   readonly usedNames = input<readonly string[]>([]);
 
   /**
+   * Ítems que ya tienen fila en una tabla que no deja repetir, por la llave de
+   * su ID. Salen marcados; tocarlos solo avisa.
+   */
+  readonly yaElegidos = input<Readonly<Record<string, true>>>({});
+
+  /** El aviso de «ya lo seleccionaste», unos segundos. */
+  readonly avisoElegido = signal('');
+  private timerAviso?: ReturnType<typeof setTimeout>;
+
+  /**
    * Ítems que **no** se pueden escoger, por la llave de su ID (`llaveDeItem`),
    * con el aviso que se enseña al lado.
    *
@@ -202,6 +212,13 @@ export class ListPickerComponent {
   select(choice: ListChoice): void {
     if (this.avisoDe(choice)) return;
 
+    if (this.yaElegido(choice)) {
+      clearTimeout(this.timerAviso);
+      this.avisoElegido.set(traducir('md.yaElegidoAviso', { item: choice.txt }));
+      this.timerAviso = setTimeout(() => this.avisoElegido.set(''), 3500);
+      return;
+    }
+
     if (this.multiple()) {
       this.marcados.update((ya) =>
         ya.some((c) => c.id === choice.id) ? ya.filter((c) => c.id !== choice.id) : [...ya, choice],
@@ -220,6 +237,11 @@ export class ListPickerComponent {
   confirmarMarcados(): void {
     clearTimeout(this.timer);
     if (this.marcados().length) this.chooseMany.emit([...this.marcados()]);
+  }
+
+  /** ¿Ya tiene fila en una tabla que no deja repetir? */
+  yaElegido(choice: ListChoice): boolean {
+    return !!this.yaElegidos()[llaveDeItem(choice.id)];
   }
 
   /** Por qué no se puede escoger este ítem. Vacío si se puede. */

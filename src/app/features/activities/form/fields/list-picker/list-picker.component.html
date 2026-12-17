@@ -98,6 +98,7 @@
                 type="button"
                 class="picker__item"
                 [class.picker__item--on]="selectedId() === choice.id || estaMarcado(choice)"
+                [class.picker__item--elegido]="yaElegido(choice)"
                 [attr.aria-pressed]="multiple() ? estaMarcado(choice) : null"
                 [class.picker__item--used]="isUsed(choice)"
                 [class.picker__item--bloqueado]="!!avisoDe(choice)"
@@ -108,8 +109,8 @@
                 <!-- La inicial ayuda a recorrer una lista larga con la vista:
                      los nombres agrupados por letra se localizan antes. -->
                 <span class="picker__mark" aria-hidden="true" [class.picker__mark--casilla]="multiple()">
-                  @if (multiple()) {
-                    @if (estaMarcado(choice)) {
+                  @if (multiple() || yaElegido(choice)) {
+                    @if (estaMarcado(choice) || yaElegido(choice)) {
                       <vt-icon name="check" [size]="16" />
                     }
                   } @else {
@@ -126,6 +127,8 @@
                          hacerlo sin darse cuenta casi nunca lo es. -->
                     @if (avisoDe(choice)) {
                       <em class="picker__tope">{{ avisoDe(choice) }}</em>
+                    } @else if (yaElegido(choice)) {
+                      <em class="picker__used">{{ 'md.yaElegido' | t }}</em>
                     } @else if (isUsed(choice)) {
                       <em class="picker__used">{{ 'campo.yaAgregado' | t }}</em>
                     }
@@ -178,6 +181,11 @@
         </div>
       }
     </div>
+
+    <!-- Tocó un ítem que ya está en una tabla que no deja repetir. -->
+    @if (avisoElegido()) {
+      <div class="picker__aviso-elegido" role="status">{{ avisoElegido() }}</div>
+    }
 
     <!-- Varios a la vez: se llenan con un solo formulario. -->
     @if (multiple()) {
