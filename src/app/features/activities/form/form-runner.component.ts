@@ -1035,7 +1035,9 @@ export class FormRunnerComponent {
      * hijo entra como valores de fuera, con `PADRE:` y `HIJO:` delante. Solo
      * cuando hay flujo: sin reglas nadie lo mira, y leerlo cuesta consultas.
      */
-    const deFuera = flujo ? await this.parientes.deFuera(answer, survey) : { valores: {}, campos: {} };
+    const deFuera = flujo
+      ? await this.parientes.deFuera(answer, survey, JSON.stringify(flujo.reglas ?? []).includes('ANTERIOR:'))
+      : { valores: {}, campos: {} };
 
     const engine = new FormEngine({
       questions: survey.JSONQuestion,
@@ -2701,7 +2703,11 @@ export class FormRunnerComponent {
   private async refrescarParientes(engine: FormEngine, campoQueCambio?: string): Promise<void> {
     if (!this.flujoDelFormulario()) return;
 
-    const deFuera = await this.parientes.deFuera(this.answer(), this.survey());
+    const deFuera = await this.parientes.deFuera(
+      this.answer(),
+      this.survey(),
+      JSON.stringify(this.flujoDelFormulario()?.reglas ?? []).includes('ANTERIOR:'),
+    );
     if (this.engine() !== engine) return;
 
     engine.actualizarLoDeFuera(deFuera.valores, deFuera.campos, campoQueCambio);

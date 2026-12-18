@@ -3640,6 +3640,12 @@ export const PREFIJO_FORMULARIO = 'FORMULARIO:';
  * los trata como cualquier otro valor.
  */
 export const PREFIJO_PADRE = 'PADRE:';
+
+/**
+ * Lo que se respondió en la última actividad del mismo formulario en la misma
+ * ubicación (o activo): `ANTERIOR:CAMPO` (18-dic-2026). Lo pone quien evalúa.
+ */
+export const PREFIJO_ANTERIOR = 'ANTERIOR:';
 export const ESTADO_DEL_PADRE = 'PADRE:estado';
 
 /**

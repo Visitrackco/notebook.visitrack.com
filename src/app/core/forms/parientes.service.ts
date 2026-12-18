@@ -24,7 +24,7 @@ import {
   EncargoDeHijo,
   HIJOS_VISTOS,
   PREFIJO_HIJO,
-  PREFIJO_PADRE,
+  PREFIJO_ANTERIOR, PREFIJO_PADRE,
   SEPARADOR_DE_CAMPOS_VISTOS,
 } from './flujo-modelo';
 import { camposVistosDeHijos, mismosHijos } from './flujo-motor';
@@ -144,7 +144,7 @@ export class ParientesService {
    * `@existe` en «No» y nada más, que es lo que una regla necesita para decir
    * «termina primero la orden».
    */
-  async deFuera(answer: SurveyAnswer, survey: Survey): Promise<LoDeFuera> {
+  async deFuera(answer: SurveyAnswer, survey: Survey, anterior = false): Promise<LoDeFuera> {
     const salida: LoDeFuera = { valores: {}, campos: {} };
 
     try {
@@ -157,6 +157,14 @@ export class ParientesService {
       await this.deLosHijos(answer, survey, salida);
     } catch (error) {
       console.warn('[flujo] no se pudieron leer los hijos', error);
+    }
+
+    if (anterior) {
+      try {
+        await this.deLaVisitaAnterior(answer, salida);
+      } catch (error) {
+        console.warn('[flujo] no se pudo leer la visita anterior', error);
+      }
     }
 
     /*
@@ -173,6 +181,49 @@ export class ParientesService {
     }
 
     return salida;
+  }
+
+  /**
+   * La última actividad guardada del mismo formulario sobre el mismo activo o,
+   * si no hay activo, la misma ubicación, sin contar esta (18-dic-2026). Sale
+   * como `ANTERIOR:CAMPO`, más `ANTERIOR:estado` y `ANTERIOR:@fecha`. Solo se
+   * ve lo que hay en este navegador, igual que el teléfono con lo suyo.
+   */
+  private async deLaVisitaAnterior(answer: SurveyAnswer, salida: LoDeFuera): Promise<void> {
+    const vale = (v: unknown) => {
+      const t = String(v ?? '').trim();
+      return !!t && t !== '0';
+    };
+    const mismo = (a: unknown, b: unknown) => vale(a) && String(a).trim() === String(b ?? '').trim();
+
+    const porActivo = vale(answer.AssetID) || vale(answer.AssetGUID);
+    const porSede = vale(answer.LocationID) || vale(answer.LocationGUID);
+    if (!porActivo && !porSede) return;
+
+    const todas = await this.answers.findBySurvey(String(answer.UserID ?? ''), String(answer.SurveyID));
+    const previa = todas
+      .filter((a) => a.ID !== answer.ID && a.GUID !== answer.GUID && Number(a.isSaved ?? 0) !== 0)
+      .filter((a) =>
+        porActivo
+          ? mismo(a.AssetID, answer.AssetID) || mismo(a.AssetGUID, answer.AssetGUID)
+          : mismo(a.LocationID, answer.LocationID) || mismo(a.LocationGUID, answer.LocationGUID),
+      )
+      .sort((a, b) => String(b.CreatedOn ?? '').localeCompare(String(a.CreatedOn ?? '')))[0];
+    if (!previa) return;
+
+    const survey = await this.surveys.findBySurveyId(String(previa.SurveyID));
+    this.volcar(previa, survey, PREFIJO_ANTERIOR, salida);
+
+    salida.valores[`${PREFIJO_ANTERIOR}@fecha`] = String(previa.CreatedOn ?? '');
+    salida.campos[`${PREFIJO_ANTERIOR}@fecha`] = { apiId: `${PREFIJO_ANTERIOR}@fecha`, fty: 'text' };
+
+    // Cuántos días han pasado, para «si la última visita fue hace más de 30 días».
+    const texto = String(previa.CreatedOn ?? '').trim();
+    const ms = Date.parse(texto.includes('T') ? texto : texto.replace(' ', 'T'));
+    if (Number.isFinite(ms)) {
+      salida.valores[`${PREFIJO_ANTERIOR}@dias`] = Math.floor((Date.now() - ms) / 86_400_000);
+      salida.campos[`${PREFIJO_ANTERIOR}@dias`] = { apiId: `${PREFIJO_ANTERIOR}@dias`, fty: 'numeric' };
+    }
   }
 
   private async delPadre(answer: SurveyAnswer, salida: LoDeFuera): Promise<void> {
