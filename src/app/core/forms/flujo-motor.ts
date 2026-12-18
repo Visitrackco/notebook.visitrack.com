@@ -1510,7 +1510,7 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
    */
   const generales =
     !enFila && (contexto.momento === 'guardar' || contexto.momento === 'crear')
-      ? vivas.filter((r) => r.general && momentoDeGeneral(r) === contexto.momento)
+      ? enOrdenDeEjecucion(vivas).filter((r) => r.general && momentoDeGeneral(r) === contexto.momento)
       : [];
 
   /*
@@ -1575,7 +1575,7 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
     return llegoAlHito(r.timer!.en, minutosDelTimer, duracionDelTimer(flujo, timerDelContexto.id));
   };
 
-  const reglas = vivas.filter((r) => {
+  const reglas = enOrdenDeEjecucion(vivas).filter((r) => {
     if (r.general) return false;
     if (esDeHito(r)) return contexto.momento === 'timer' && hitoAlcanzado(r);
 
@@ -1686,7 +1686,31 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
      */
     if (contexto.traza) resultado.traza = [];
 
+    /*
+     * Quién decidió ya cada cosa de cada campo, y con qué prioridad. Una regla
+     * de menor prioridad no le cambia a otra lo que ya decidió. Ver
+     * `Regla.prioridad`.
+     */
+    const duenos = new Map<string, number>();
+
+    // La regla que pidió detenerse, si alguna: las que siguen no corren.
+    let detenidaPor = '';
+
     for (const regla of reglas) {
+      if (detenidaPor) {
+        resultado.traza?.push({
+          regla: regla.id,
+          nombre: regla.nombre ?? '',
+          evaluada: false,
+          motivo: `La detuvo «${detenidaPor}», que se cumplió antes`,
+          cumple: false,
+          rama: '',
+          condiciones: [],
+        });
+
+        continue;
+      }
+
       if (!esSuya(regla)) {
         resultado.traza?.push({
           regla: regla.id,
@@ -1801,7 +1825,26 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
         acciones = acciones.filter((a) => !ACCIONES_DE_UNA_VEZ.has(a.accion));
       }
 
-      for (const accion of acciones) {
+      const peso = pesoDePrioridad(regla);
+
+      for (const accionEscrita of acciones) {
+        const accion = conModoDeLaRegla(regla, accionEscrita);
+
+        // Lo que ya decidió una regla de más prioridad no se toca.
+        if (accion.campo) {
+          const llave = `${accion.campo}|${grupoDeEfecto(accion.accion)}`;
+          const dueno = duenos.get(llave);
+
+          if (dueno !== undefined && dueno > peso) {
+            resultado.pisadas.push(
+              `${regla.nombre || regla.id} no cambió ${accion.campo}: ya lo decidió una regla de más prioridad`,
+            );
+            continue;
+          }
+
+          if (cumple) duenos.set(llave, Math.max(dueno ?? -1, peso));
+        }
+
         /*
          * Lo que se acaba de responder no se pisa.
          *
@@ -1862,6 +1905,8 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
           escrituras.set(accion.campo, previas);
         }
       }
+
+      if (cumple && regla.detener) detenidaPor = regla.nombre || regla.id;
     }
 
     resultado.conflictos = [...conflictosDe(escrituras), ...estadosEnDisputa(resultado.encargos)];
@@ -1947,6 +1992,9 @@ function cerrar(
     // También aquí: una general puede esperar a otra general anterior.
     if (regla.tras && !resultado.disparadas.includes(regla.tras)) continue;
 
+    // Una general que se cumplió y pidió detenerse deja fuera a las que siguen.
+    if (resultado.disparadas.some((id) => generales.some((g) => g.id === id && g.detener))) break;
+
     const cumple = yaCumplidas.includes(regla.id) || evaluarGrupo(regla.si, valores, campos);
     const acciones = (cumple ? regla.entonces : regla.sino) ?? [];
 
@@ -1955,7 +2003,8 @@ function cerrar(
 
     if (cumple) resultado.disparadas.push(regla.id);
 
-    for (const accion of acciones) {
+    for (const accionEscrita of acciones) {
+      const accion = conModoDeLaRegla(regla, accionEscrita);
       /*
        * Las generales sí leen el valor vivo, también para el campo que escriben:
        * una que acumula sobre lo que dejó la anterior es el caso normal aquí, y
@@ -1981,6 +2030,44 @@ function cerrar(
 }
 
 /** Las acciones que dejan un valor en el campo. */
+/** Ver `Regla.prioridad`: alta 2, normal 1, baja 0. */
+export function pesoDePrioridad(regla: Pick<Regla, 'prioridad'>): number {
+  return regla.prioridad === 'alta' ? 2 : regla.prioridad === 'baja' ? 0 : 1;
+}
+
+/**
+ * Las reglas en el orden en que corren: primero las de más prioridad y, entre
+ * las de la misma, en el orden de la lista. Sin prioridades —como están todos
+ * los flujos escritos hasta hoy— el orden es exactamente el de la lista.
+ */
+export function enOrdenDeEjecucion<T extends Pick<Regla, 'prioridad'>>(reglas: readonly T[]): T[] {
+  return reglas
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => pesoDePrioridad(b.r) - pesoDePrioridad(a.r) || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/**
+ * Qué aspecto de un campo decide una acción, para saber cuándo dos reglas
+ * deciden lo mismo: mostrar y ocultar deciden si se ve; poner, limpiar o
+ * calcular deciden su valor.
+ */
+function grupoDeEfecto(accion: string): string {
+  if (ESCRIBEN_VALOR.has(accion)) return 'valor';
+  if (accion === 'mostrar' || accion === 'ocultar') return 'visible';
+  if (accion === 'obligatorio' || accion === 'opcional') return 'obligatorio';
+  if (accion === 'solo-lectura' || accion === 'editable') return 'lectura';
+  return accion;
+}
+
+/** Una llamada de una regla asíncrona va en segundo plano. Ver `Regla.modo`. */
+function conModoDeLaRegla(regla: Regla, accion: Accion): Accion {
+  if (regla.modo !== 'asincrona' || accion.accion !== 'llamar-servicio') return accion;
+  if (!accion.valor || typeof accion.valor !== 'object') return accion;
+
+  return { ...accion, valor: { ...(accion.valor as object), modo: 'asincrona' } };
+}
+
 const ESCRIBEN_VALOR = new Set([
   'poner-valor',
   'limpiar',

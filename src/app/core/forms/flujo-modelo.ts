@@ -320,7 +320,45 @@ export interface Regla {
    * [TimerDeFlujo].
    */
   timer?: HitoDeTimer;
+
+  /**
+   * Cuánto manda esta regla frente a las demás (18-dic-2026).
+   *
+   * - `alta` — corre **antes** que las normales y las bajas, y lo que decide
+   *   sobre un campo (su valor, si se ve, si es obligatorio…) ya no lo puede
+   *   cambiar una de menor prioridad en esa misma pasada.
+   * - `normal` — lo de siempre. Sin prioridad, una regla es normal.
+   * - `baja` — corre al final y solo decide lo que ninguna de más prioridad
+   *   decidió.
+   *
+   * Entre reglas de la misma prioridad manda el orden de la lista: corren de
+   * arriba abajo y, si dos tocan lo mismo, gana la última, como siempre.
+   */
+  prioridad?: PrioridadDeRegla;
+
+  /**
+   * Si se cumple, **las que siguen no se ejecutan** en esa pasada.
+   *
+   * «Siguen» en el orden de ejecución: primero por prioridad, luego por su
+   * puesto en la lista. Es el «y no sigas mirando» de un filtro de correo:
+   * sirve para que un caso especial no deje correr las reglas generales.
+   */
+  detener?: boolean;
+
+  /**
+   * Si el formulario espera lo que esta regla pide fuera del aparato.
+   *
+   * - `sincrona` (o sin decir) — lo de siempre: cada llamada a un servicio
+   *   usa el modo que tenga configurado.
+   * - `asincrona` — sus llamadas a servicios van en segundo plano y no
+   *   frenan a quien diligencia. Los correos, los avisos y las
+   *   notificaciones ya salen siempre en segundo plano, desde el servidor.
+   */
+  modo?: ModoDeLlamada;
 }
+
+/** Ver `Regla.prioridad`. */
+export type PrioridadDeRegla = 'alta' | 'normal' | 'baja';
 
 /**
  * Sobre qué decide una regla.
