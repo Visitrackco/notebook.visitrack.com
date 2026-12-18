@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import { posicionDelAparato, vigilarPosicion } from './posicion-del-aparato';
 import { traducir } from '../i18n/idioma.service';
 
 import { environment } from '../../../environments/environment';
@@ -44,6 +45,9 @@ import {
   referenciaDetalle,
 } from './flujo-motor';
 
+
+/** El identificador con el que un flujo pregunta dónde está el aparato. */
+const GPS_DEL_APARATO = 'GPS_AQUI';
 /**
  * Cuántas veces se rehacen los campos calculados antes de rendirse.
  *
@@ -1279,6 +1283,9 @@ export class FormEngine {
     this.derived = derivedFieldsOf(this.pages);
     this.readOnly = input.readOnly ?? false;
     this.flujo = input.flujo ?? null;
+
+    // Un flujo que mide distancias desde el aparato necesita saber dónde está.
+    if (this.flujo && JSON.stringify(this.flujo).includes(GPS_DEL_APARATO)) vigilarPosicion();
     this.ambito = input.ambito ?? 'actividad';
     this.tabla = input.tabla ?? '';
     this.origenDeLaFila = input.origenDeLaFila ?? {};
@@ -1552,6 +1559,7 @@ export class FormEngine {
     const valores: Record<string, unknown> = {
       ...valoresDelEntorno(this.inherits),
       ...this.valoresDeFuera,
+      [GPS_DEL_APARATO]: posicionDelAparato(),
     };
 
     /*

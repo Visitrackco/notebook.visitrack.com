@@ -3106,6 +3106,9 @@ function comparar(cond: Condicion, crudo: unknown, campo?: Campo): boolean {
     case 'cerca-de':
       return cercaDe(crudo, cond.valor, cond.valor2);
 
+    case 'lejos-de':
+      return lejosDe(crudo, cond.valor, cond.valor2);
+
     default:
       return false;
   }
@@ -3399,6 +3402,12 @@ export function aMomento(texto: string, fty = ''): number | null {
  * de las que habla una regla —metros o pocos kilómetros— es exacta de sobra.
  */
 function cercaDe(valor: unknown, punto: unknown, metros: unknown): boolean {
+  // Varias fotos: todas las que dicen dónde se tomaron, dentro del radio.
+  if (Array.isArray(valor)) {
+    const conPunto = valor.filter((v) => coordenadasDe(v));
+    return conPunto.length > 0 && conPunto.every((v) => cercaDe(v, punto, metros));
+  }
+
   const aqui = coordenadasDe(valor);
   const alli = coordenadasDe(punto);
   const radio = aNumero(comoTextoLlano(metros));
@@ -3418,10 +3427,44 @@ function cercaDe(valor: unknown, punto: unknown, metros: unknown): boolean {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))) <= radio;
 }
 
+/**
+ * ¿Está a más de X metros? En varias fotos, basta con una fuera del radio.
+ * Sin coordenadas no se sabe, y no se cumple.
+ */
+function lejosDe(valor: unknown, punto: unknown, metros: unknown): boolean {
+  if (Array.isArray(valor)) return valor.some((v) => lejosDe(v, punto, metros));
+
+  const d = distanciaEnMetros(valor, punto);
+  const radio = aNumero(comoTextoLlano(metros));
+
+  return d !== null && radio !== null && d > radio;
+}
+
+/**
+ * Los metros en línea recta entre dos puntos, o `null` si alguno no lo es.
+ * Es la misma cuenta de [cercaDe], y la que usa `distancia(A, B)` en una
+ * fórmula.
+ */
+export function distanciaEnMetros(a: unknown, b: unknown): number | null {
+  const p = coordenadasDe(Array.isArray(a) ? a.find((x) => coordenadasDe(x)) : a);
+  const q = coordenadasDe(Array.isArray(b) ? b.find((x) => coordenadasDe(x)) : b);
+  if (!p || !q) return null;
+
+  const R = 6371000;
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const dLat = rad(q.lat - p.lat);
+  const dLng = rad(q.lng - p.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(p.lat)) * Math.cos(rad(q.lat)) * Math.sin(dLng / 2) ** 2;
+
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 /** Unas coordenadas, vengan como objeto de GPS o como «lat,lng» escrito. */
 function coordenadasDe(valor: unknown): { lat: number; lng: number } | null {
   if (valor && typeof valor === 'object') {
     const o = valor as Record<string, unknown>;
+    // Vacío no es el punto (0, 0): una foto sin GPS guarda `lat: ''`.
+    if (String(o['lat'] ?? '').trim() === '' || String(o['lng'] ?? '').trim() === '') return null;
     const lat = Number(o['lat']);
     const lng = Number(o['lng']);
 
@@ -7166,8 +7209,11 @@ export function calcular(formula: string, valores: Record<ApiId, unknown>, campo
     return aNumero(texto) ?? 0;
   };
 
+  // `distancia(A, B)`: los puntos se leen enteros, no como número.
+  const lectorDePuntos = (nombre: string): unknown => leerValor(nombre, valores, campos);
+
   try {
-    const lectura = new Lectura(piezas, lector);
+    const lectura = new Lectura(piezas, lector, lectorDePuntos);
     const valor = lectura.expresion();
 
     // Sobró algo: la fórmula está mal escrita y no se inventa un resultado.
@@ -7254,6 +7300,7 @@ class Lectura {
   constructor(
     private readonly piezas: string[],
     private readonly lector: (nombre: string) => number,
+    private readonly lectorDePuntos: (nombre: string) => unknown = () => null,
   ) {}
 
   terminada(): boolean {
@@ -7314,6 +7361,24 @@ class Lectura {
     if (/^\d/.test(pieza)) return Number(this.come());
 
     const nombre = this.come();
+
+    /*
+     * `distancia(A, B)`: los metros entre dos puntos GPS —dos campos, el de la
+     * sede (`LOC_GPS`), la posición del aparato (`GPS_AQUI`) o una foto—.
+     * Sus argumentos son puntos y no números, así que se leen aparte. Sin
+     * alguno de los dos puntos, la fórmula no se puede calcular.
+     */
+    if (nombre.toLowerCase() === 'distancia' && this.mira() === '(') {
+      this.come('(');
+      const a = this.come();
+      this.come(',');
+      const b = this.come();
+      this.come(')');
+
+      const metros = distanciaEnMetros(this.lectorDePuntos(a), this.lectorDePuntos(b));
+      if (metros === null) throw new Error('sin coordenadas');
+      return metros;
+    }
 
     // Una función: `redondear(X, 2)`.
     if (this.mira() === '(') {

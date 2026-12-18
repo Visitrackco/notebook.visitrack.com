@@ -1986,8 +1986,16 @@ export type Comparador =
    * `valor` son las coordenadas —«4.6543,-74.0721»— y `valor2` el radio en
    * metros. Comparar una posición con «es igual a» no sirve de nada: dos
    * lecturas del mismo sitio nunca dan los mismos decimales.
+   *
+   * También sirve para fotos: cada foto guarda dónde se tomó, y la condición
+   * se cumple solo si **todas** las que la tienen están dentro del radio.
    */
-  | 'cerca-de';
+  | 'cerca-de'
+  /**
+   * Lo contrario: a **más** de X metros (18-dic-2026). En fotos, basta con
+   * que una se haya tomado fuera del radio.
+   */
+  | 'lejos-de';
 
 /**
  * Cómo se comparan los textos.

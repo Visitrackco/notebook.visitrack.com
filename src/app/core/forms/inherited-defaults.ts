@@ -346,5 +346,17 @@ export function valoresDelEntorno(source: InheritedSource): Record<string, unkno
   propios('LocationInfo', 'LOC_');
   propios('AssetInfo', 'AST_');
 
+  /*
+   * El punto del mapa de la sede, para medir distancias (18-dic-2026). Va
+   * como `{lat, lng}`, igual que un campo GPS, y solo si la sede lo tiene:
+   * sin coordenadas, «a menos de 200 m de la sede» no se cumple.
+   */
+  const sede = asRecord(source.LocationInfo);
+  const lat = Number(String(sede?.['Latitude'] ?? '').trim() || NaN);
+  const lng = Number(String(sede?.['Longitude'] ?? '').trim() || NaN);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+    salida['LOC_GPS'] = { lat, lng };
+  }
+
   return salida;
 }
