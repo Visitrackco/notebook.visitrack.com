@@ -57,7 +57,17 @@ export interface Flujo {
    * configuración de fondo deje de valer el resto del tiempo.
    */
   comportamientos?: Record<ApiId, Comportamiento>;
+
+  /**
+   * Cuántos minutos, como mínimo, tiene que llevar abierta la actividad para
+   * poder guardarla (18-dic-2026). Se cuenta desde que se creó, con
+   * `ACTIVIDAD:minutos`, que pone quien evalúa. Sin ese dato no se exige.
+   */
+  minutosMinimos?: number;
 }
+
+/** Los minutos que lleva la actividad desde que se creó. Lo pone quien evalúa. */
+export const MINUTOS_DE_LA_ACTIVIDAD = 'ACTIVIDAD:minutos';
 
 /**
  * Lo que un campo trae configurado de fondo. Ver `Flujo.comportamientos`.
@@ -131,6 +141,24 @@ export interface Comportamiento {
 
   /** Campo vinculado: permitir quitar el vínculo cuando no hay hija o no está disponible. */
   quitarVinculo?: boolean;
+
+  /** Fotos o archivos: cuántos hay que adjuntar como mínimo para guardar (18-dic-2026). */
+  minFotos?: number;
+
+  /** Tabla: cuántas filas tiene que tener como mínimo para guardar (18-dic-2026). */
+  minFilas?: number;
+
+  /** Tabla: no se guarda mientras alguna fila tenga obligatorios sin responder. */
+  filasCompletas?: boolean;
+
+  /**
+   * Un campo sensible: si se cambia después de haberlo respondido, el campo de
+   * texto `motivoEn` aparece y se vuelve obligatorio, para dejar el porqué.
+   */
+  motivoEn?: ApiId;
+
+  /** Cómo se llama el campo, para los avisos. Lo pone el diseñador. */
+  nombre?: string;
 }
 
 export interface Punto {

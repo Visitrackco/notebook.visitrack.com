@@ -159,6 +159,17 @@ export interface FormEngineInput {
    */
   estado?: string;
   estados?: readonly { Name?: unknown; DispatchID?: unknown }[];
+
+  /** Cuándo se creó la actividad, para «tiempo mínimo» de los flujos (18-dic-2026). */
+  creadaEn?: unknown;
+}
+
+/** La fecha de creación de la actividad en milisegundos, o `null` si no se lee. */
+function fechaDeCreacion(crudo: unknown): number | null {
+  const texto = String(crudo ?? '').trim();
+  if (!texto) return null;
+  const ms = Date.parse(texto.includes('T') ? texto : texto.replace(' ', 'T'));
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
 /** El timer guardado en la actividad, o `null` si no hay o no se lee. */
@@ -279,6 +290,12 @@ export class FormEngine {
    * solo sabe de campos.
    */
   readonly estadoActividad = signal('');
+
+  /** Ver `correrFlujo`: lo que traían al abrir los campos con `motivoEn`. */
+  private loQueTraia: Record<string, unknown> | null = null;
+
+  /** Ver `FormEngineInput.creadaEn`. En milisegundos; `null` si no se lee. */
+  private creadaEn: number | null = null;
 
   /**
    * El identificador de cada estado, por su nombre.
@@ -1323,6 +1340,7 @@ export class FormEngine {
     // abrir» ya puede preguntar cuánto falta.
     this.timer.set(input.timer ?? null);
     if (input.estado !== undefined) this.estadoActividad.set(String(input.estado));
+    this.creadaEn = fechaDeCreacion(input.creadaEn);
 
     for (const e of input.estados ?? []) {
       this.estadosPorNombre.set(String(e.Name ?? '').trim().toLowerCase(), String(e.DispatchID));
@@ -1560,6 +1578,8 @@ export class FormEngine {
       ...valoresDelEntorno(this.inherits),
       ...this.valoresDeFuera,
       [GPS_DEL_APARATO]: posicionDelAparato(),
+      // Los minutos que lleva la actividad, para `minutosMinimos`.
+      ...(this.creadaEn === null ? {} : { 'ACTIVIDAD:minutos': (Date.now() - this.creadaEn) / 60000 }),
     };
 
     /*
@@ -1587,6 +1607,25 @@ export class FormEngine {
 
     for (const [apiId, id] of this.idPorApiId) {
       valores[apiId] = actuales.get(id) ?? null;
+    }
+
+    // Lo que traían al abrir los campos que piden motivo si se cambian
+    // (`motivoEn`, 18-dic-2026): se toma la primera vez y va como `ANTES:`.
+    const conMotivo = Object.entries(this.flujo?.comportamientos ?? {})
+      .filter(([, c]) => String(c?.motivoEn ?? '').trim())
+      .map(([apiId]) => apiId);
+    if (conMotivo.length) {
+      this.loQueTraia ??= Object.fromEntries(
+        conMotivo.map((apiId) => {
+          const v = valores[apiId] ?? null;
+          try {
+            return [apiId, structuredClone(v)];
+          } catch {
+            return [apiId, v];
+          }
+        }),
+      );
+      for (const [apiId, antes] of Object.entries(this.loQueTraia)) valores[`ANTES:${apiId}`] = antes;
     }
 
     /*

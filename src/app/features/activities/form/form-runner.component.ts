@@ -1048,6 +1048,7 @@ export class FormRunnerComponent {
       timer: leerTimer(answer.Timer),
       estado: String(answer.Status ?? ''),
       estados: await this.estados.getAll(),
+      creadaEn: answer.CreatedOn,
     });
 
     this.engine.set(engine);

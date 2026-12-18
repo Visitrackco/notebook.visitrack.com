@@ -85,6 +85,7 @@ import {
   COLUMNA_DEL_ITEM,
   NoRepetirItems,
   TopeDeItem,
+  MINUTOS_DE_LA_ACTIVIDAD,
 } from './flujo-modelo';
 
 /**
@@ -1441,6 +1442,7 @@ export function evaluar(flujo: Flujo, contexto: Contexto): Resultado {
    * dos evaluaciones a la vez que puedan pisarse.
    */
   ahoraDelContexto = String(contexto.ahora ?? '');
+  momentoDelContexto = String(contexto.momento ?? '');
   cambiosDelContexto = contexto.cambios ?? {};
   permitidasDelContexto = {};
 
@@ -2382,12 +2384,85 @@ function aplicarLimitesDeCambios(
  * a las que bloqueó una regla, menos las que otra volvió a permitir. Ver
  * `Flujo.comportamientos`.
  */
+/**
+ * Lo que se exige al guardar: mínimo de fotos, mínimo de filas, filas
+ * completas, y el motivo de un cambio (18-dic-2026). Un campo oculto no se
+ * exige, como un obligatorio oculto.
+ */
+function aplicarMinimos(
+  id: ApiId,
+  c: Comportamiento,
+  estado: EstadoCampo,
+  resultado: Resultado,
+  valores: Record<ApiId, unknown>,
+  campos: Record<ApiId, Campo>,
+): void {
+  const nombre = String(c.nombre ?? '').trim() || id;
+  const bloquear = (motivo: string) => {
+    if (!resultado.bloqueos.includes(motivo)) resultado.bloqueos.push(motivo);
+  };
+
+  // El motivo de un cambio: solo si al abrir ya tenía respuesta y ahora es
+  // otra. Quien evalúa pone `ANTES:<apiId>` con lo que traía al abrir.
+  const motivo = String(c.motivoEn ?? '').trim();
+  if (motivo && motivo !== id && cambioLoQueTraia(valores[`ANTES:${id}`], valores[id])) {
+    const suyo = (resultado.campos[motivo] ??= {});
+    if (suyo.visible === undefined) suyo.visible = true;
+    if (suyo.obligatorio === undefined) suyo.obligatorio = true;
+  }
+
+  if (momentoDelContexto !== 'guardar' || estado.visible === false) return;
+
+  const minFotos = Math.floor(Number(c.minFotos));
+  if (Number.isFinite(minFotos) && minFotos > 0) {
+    const crudo = valores[id];
+    const lista = Array.isArray(crudo) ? crudo : tieneRespuesta(crudo) ? [crudo] : [];
+    const hay = lista.filter((x) => tieneRespuesta(x)).length;
+    if (hay < minFotos) bloquear(`«${nombre}» necesita al menos ${minFotos} (tiene ${hay})`);
+  }
+
+  const filas = filasDe(valores[id]);
+
+  const minFilas = Math.floor(Number(c.minFilas));
+  if (Number.isFinite(minFilas) && minFilas > 0 && filas.length < minFilas) {
+    bloquear(`«${nombre}» necesita al menos ${minFilas} fila(s) (tiene ${filas.length})`);
+  }
+
+  if (c.filasCompletas === true) {
+    const aMedias = filas.filter((f) => !filaCompleta(f, campos[id])).length;
+    if (aMedias > 0) bloquear(`«${nombre}» tiene ${aMedias} fila(s) sin terminar`);
+  }
+}
+
+/** ¿Había respuesta al abrir y ahora es otra? Ver `Comportamiento.motivoEn`. */
+function cambioLoQueTraia(antes: unknown, ahora: unknown): boolean {
+  if (!tieneRespuesta(antes)) return false;
+  const llano = (v: unknown) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v ?? '').trim());
+  return llano(antes) !== llano(ahora);
+}
+
+/** Ver `Flujo.minutosMinimos`. */
+function aplicarTiempoMinimo(flujo: Flujo, resultado: Resultado, valores: Record<ApiId, unknown>): void {
+  if (momentoDelContexto !== 'guardar') return;
+
+  const minimo = Math.floor(Number(flujo?.minutosMinimos));
+  if (!Number.isFinite(minimo) || minimo <= 0) return;
+
+  const lleva = aNumero(comoTextoLlano(valores[MINUTOS_DE_LA_ACTIVIDAD]));
+  if (lleva === null || lleva >= minimo) return;
+
+  const motivo = `Debes dedicarle al menos ${minimo} minuto(s) a la actividad (llevas ${Math.floor(lleva)})`;
+  if (!resultado.bloqueos.includes(motivo)) resultado.bloqueos.push(motivo);
+}
+
 function aplicarComportamientos(
   flujo: Flujo,
   resultado: Resultado,
   campos: Record<ApiId, Campo>,
   valores: Record<ApiId, unknown>,
 ): void {
+  aplicarTiempoMinimo(flujo, resultado, valores);
+
   const todos = flujo?.comportamientos;
   if (!todos || typeof todos !== 'object') return;
 
@@ -2397,6 +2472,8 @@ function aplicarComportamientos(
 
     const estado = (resultado.campos[id] ??= {});
     const fty = String(campos[id]?.fty ?? '').toLowerCase();
+
+    aplicarMinimos(id, c, estado, resultado, valores, campos);
 
     if (estado.desde === undefined && String(c.desdeCampo || c.desde || '').trim()) {
       anotarLimite(estado, 'desde', c.desde, c.desdeCampo, fty, valores, campos, c.desdeMargen);
@@ -2658,6 +2735,7 @@ function listaDeOpciones(crudo: unknown): string[] {
 
 /** Ver `evaluar`: lo que el contexto trae y las condiciones necesitan. */
 let ahoraDelContexto = '';
+let momentoDelContexto = '';
 let cambiosDelContexto: Record<ApiId, number> = {};
 
 /**
