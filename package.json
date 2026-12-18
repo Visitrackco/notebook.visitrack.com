@@ -1,6 +1,6 @@
 {
   "name": "web-visitrack",
-  "version": "0.24.82",
+  "version": "0.24.83",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
