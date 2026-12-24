@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ApiFetchService } from '../services/api-fetch.service';
 import { DatabaseService } from '../database/database.service';
-import { SurveyRepository } from '../repositories/entity.repositories';
+import { DispatchStatusRepository, SurveyRepository } from '../repositories/entity.repositories';
 import { SurveyAnswerRepository } from '../repositories/survey-answer.repository';
 import { fechaDeConsigna } from '../../shared/utils/fecha-consigna';
 import { UserRepository } from '../repositories/user.repository';
@@ -21,6 +21,8 @@ import { DispatchFilesService } from './dispatch-files.service';
 import { ToastService } from '../services/toast.service';
 import { traducir } from '../i18n/idioma.service';
 import { BrillantexMailService } from '../rules/brillantex-mail.service';
+import { ChangeLogService } from './change-log.service';
+import { RECIBIDA_EN_EL_EQUIPO, estadoAlRecibir } from './consigna-recibida';
 
 /** Fase en la que va la descarga. */
 export type SyncPhase = 'idle' | 'connecting' | 'downloading' | 'done' | 'error' | 'cancelled';
@@ -100,6 +102,8 @@ export class SyncService {
   private readonly dispatchFiles = inject(DispatchFilesService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly estados = inject(DispatchStatusRepository);
+  private readonly bitacora = inject(ChangeLogService);
 
   /**
    * Cómo quedó la última preparación del equipo.
@@ -475,8 +479,32 @@ export class SyncService {
 
     let saved = 0;
 
+    /*
+     * Las consignas que no estaban en este navegador quedan recibidas, una
+     * sola vez: pasan al «Received» de su compañía y anotan un 5 en la
+     * bitácora, que sube a su ChangesLog (ver consigna-recibida.ts).
+     */
+    const catalogo = upsertsByStore.has('SurveyAnswers')
+      ? await this.estados.findByUser(userId).catch(() => [])
+      : [];
+    const recibidas: string[] = [];
+    const alRecibir = (record: Record<string, unknown>) => {
+      const guid = String(record['GUID'] ?? '');
+      const estado = guid ? estadoAlRecibir(record['Status'], catalogo) : null;
+      if (estado === null) return;
+      record['Status'] = estado;
+      recibidas.push(guid);
+    };
+
     for (const [store, records] of upsertsByStore) {
-      saved += await this.putRecords(store, records);
+      saved += await this.putRecords(store, records, store === 'SurveyAnswers' ? alRecibir : undefined);
+    }
+
+    if (recibidas.length) {
+      for (const guid of recibidas) {
+        await this.bitacora.anotar(guid, RECIBIDA_EN_EL_EQUIPO).catch(() => undefined);
+      }
+      void this.bitacora.enviarPendientes().catch(() => 0);
     }
 
     for (const [store, records] of deletesByStore) {
@@ -512,7 +540,12 @@ export class SyncService {
    * servidor, así que se busca por GUID el registro previo para actualizarlo en
    * vez de crear un duplicado en cada sincronización.
    */
-  private async putRecords(store: string, records: Record<string, unknown>[]): Promise<number> {
+  private async putRecords(
+    store: string,
+    records: Record<string, unknown>[],
+    /** Para cada registro que no estaba, justo antes de guardarlo. */
+    alSerNuevo?: (record: Record<string, unknown>) => void,
+  ): Promise<number> {
     return this.db.transaction(store, 'readwrite', async (tx) => {
       const objectStore = tx.objectStore(store);
 
@@ -539,6 +572,8 @@ export class SyncService {
             const existing = await this.db.request<Record<string, unknown> | undefined>(
               objectStore.index('byGUID').get(guid),
             );
+
+            if (existing === undefined) alSerNuevo?.(record);
 
             if (existing?.['ID'] !== undefined) {
               const previous = existing['ID'] as IDBValidKey;

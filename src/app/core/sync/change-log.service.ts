@@ -12,9 +12,13 @@ export const ELIMINADA_EN_EL_EQUIPO = '4';
 /**
  * La bitácora de estados de las actividades (el `ChangesLog` de Visitrack).
  *
- * Hoy solo anota una cosa: que el usuario **eliminó** una actividad que ya
- * había llegado a Visitrack. Un borrador que nunca subió no se anota: para el
- * servidor nunca existió. Es la misma regla de la app (`_deleteSurveysAnswers`).
+ * Anota dos cosas:
+ *
+ * - que el usuario **eliminó** una actividad que ya había llegado a Visitrack.
+ *   Un borrador que nunca subió no se anota: para el servidor nunca existió. Es
+ *   la misma regla de la app (`_deleteSurveysAnswers`).
+ * - que una consigna nueva **llegó** a este navegador (`5`, ver
+ *   `consigna-recibida.ts`): el servidor la pasa a «Received».
  *
  * La fila se guarda primero en el equipo y se sube después —enseguida si hay
  * conexión, y si no en la siguiente corrida de la cola—, así que un borrado sin

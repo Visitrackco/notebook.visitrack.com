@@ -17,7 +17,7 @@ export interface ChangeLogRow {
   AnswerID: string;
   /** El estado anterior del ciclo (`StatusID`). */
   Old: string;
-  /** El nuevo: `'4'` = eliminada en el equipo. */
+  /** El nuevo: `'4'` = eliminada en el equipo; `'5'` = consigna recibida. */
   New: string;
   Entity: '9';
   UserID: string;
