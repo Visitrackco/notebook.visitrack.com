@@ -285,20 +285,29 @@ export class EnlacePublicoService {
     const texto = (valor: unknown, porDefecto = '') =>
       valor === null || valor === undefined ? porDefecto : String(valor);
 
+    /*
+     * Sin los datos personales del usuario del enlace (QA, 26-dic-2026).
+     *
+     * Quien abre el enlace es un visitante anónimo: el nombre, el correo, el
+     * login, el teléfono y el GUID de la persona a cuyo nombre quedan las
+     * actividades no son suyos, y antes acababan en esta base —y en los campos
+     * que usan «datos de sesión», como `[USERGUID]` de un hipervínculo—.
+     * El servidor ya no los manda; aquí se ignoran aunque lleguen, por si la
+     * web habla con un servidor viejo.
+     */
     const usuario: User = {
       UserID: texto(fila['ID'], String(enlace.userId)),
-      GUID: texto(fila['GUID']),
+      GUID: '',
       CompanyID: Number(fila['CompanyID']) || enlace.companyId,
-      FirstName: texto(fila['FirstName']),
-      LastName: texto(fila['LastName']),
-      Email: texto(fila['Email']),
+      FirstName: '',
+      LastName: '',
+      Email: '',
 
       /*
-       * El login identifica la fila en la base (`byLogin` es único). Se le pone
-       * el del usuario real porque es lo que se ve en pantalla, y esta base solo
-       * tiene una cuenta: no hay con quién chocar.
+       * El login identifica la fila en la base (`byLogin` es único) y no puede
+       * ir vacío. Esta base solo tiene una cuenta, así que basta un nombre fijo.
        */
-      Login: texto(fila['Login']).trim().toLowerCase(),
+      Login: 'enlace-publico',
 
       // Ni contraseña ni token: aquí no hubo inicio de sesión que los produjera.
       Password: '',
@@ -321,7 +330,7 @@ export class EnlacePublicoService {
       apiref1: '',
       Session: '1',
       StatusID: texto(fila['StatusID']),
-      Phone: texto(fila['Phone']),
+      Phone: '',
 
       /*
        * Un identificador de equipo estable para esta pestaña.

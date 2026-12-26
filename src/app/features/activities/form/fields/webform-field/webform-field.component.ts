@@ -6,6 +6,7 @@ import { FormField } from '../../../../../core/forms/form-schema';
 import { AuthService } from '../../../../../core/services/auth.service';
 import { IconComponent } from '../../../../../shared/components/icon/icon.component';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
+import { esModoPublico } from '../../../../../core/config/modo-publico';
 
 /**
  * Marcadores que el formulario puede dejar en la dirección. Los mismos del
@@ -157,9 +158,13 @@ export class WebformFieldComponent {
     // se confunde con un marcador.
     url = this.motor()?.enlaceConValores(url) ?? url;
 
-    url = url.replaceAll(PLACEHOLDERS.TOKEN, withToken ? (user?.Token ?? '') : '•••');
+    // En un enlace público ni el token ni el GUID del usuario del enlace
+    // salen hacia el visitante (ver el hipervínculo).
+    const publico = esModoPublico();
+
+    url = url.replaceAll(PLACEHOLDERS.TOKEN, publico ? '' : withToken ? (user?.Token ?? '') : '•••');
     url = url.replaceAll(PLACEHOLDERS.ANSWERGUID, this.answerGuid());
-    url = url.replaceAll(PLACEHOLDERS.USERGUID, user?.GUID ?? '');
+    url = url.replaceAll(PLACEHOLDERS.USERGUID, publico ? '' : (user?.GUID ?? ''));
 
     return url.replaceAll('[]', '');
   }

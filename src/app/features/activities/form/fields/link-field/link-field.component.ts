@@ -6,6 +6,7 @@ import { AuthService } from '../../../../../core/services/auth.service';
 import { IconComponent } from '../../../../../shared/components/icon/icon.component';
 import { traducir } from '../../../../../core/i18n/idioma.service';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
+import { esModoPublico } from '../../../../../core/config/modo-publico';
 
 /**
  * Marcadores que el formulario puede dejar en la dirección.
@@ -82,8 +83,10 @@ export class LinkFieldComponent {
 
   /** El destino tiene marcadores que dependen de la sesión. */
   readonly isDynamic = computed(() =>
-    Object.values(PLACEHOLDERS).some((mark) => this.template().includes(mark)) ||
-    this.template().includes('{'),
+    // En un enlace público no se incluye nada de una sesión: no hay aviso.
+    !esModoPublico() &&
+    (Object.values(PLACEHOLDERS).some((mark) => this.template().includes(mark)) ||
+      this.template().includes('{')),
   );
 
   /**
@@ -103,12 +106,20 @@ export class LinkFieldComponent {
     // se confunde con un marcador.
     url = this.motor()?.enlaceConValores(url) ?? url;
 
+    /*
+     * En un enlace público no hay sesión de quien llena: la «sesión» es la del
+     * usuario a cuyo nombre quedan las actividades. Ni su token ni su GUID
+     * pueden salir hacia un visitante anónimo, así que esos marcadores se
+     * vacían (QA, 26-dic-2026).
+     */
+    const publico = esModoPublico();
+
     url = url.replaceAll(
       PLACEHOLDERS.TOKEN,
-      options.withToken ? (user?.Token ?? '') : '•••',
+      publico ? '' : options.withToken ? (user?.Token ?? '') : '•••',
     );
     url = url.replaceAll(PLACEHOLDERS.ANSWERGUID, this.answerGuid());
-    url = url.replaceAll(PLACEHOLDERS.USERGUID, user?.GUID ?? '');
+    url = url.replaceAll(PLACEHOLDERS.USERGUID, publico ? '' : (user?.GUID ?? ''));
 
     return url.replaceAll('[]', '');
   }

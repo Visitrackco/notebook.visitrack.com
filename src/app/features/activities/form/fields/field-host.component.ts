@@ -32,7 +32,7 @@ import {
   blocksGallery,
   isDisplayOnly,
 } from '../../../../core/forms/form-schema';
-import { FormEngine } from '../../../../core/forms/form-engine';
+import { DEF_CONSECUTIVO, FormEngine } from '../../../../core/forms/form-engine';
 import { Flujo, NoRepetirItems } from '../../../../core/forms/flujo-modelo';
 import { partesDeMomento } from '../../../../core/forms/flujo-motor';
 import { GpsReading } from '../../../../core/services/geolocation.service';
@@ -466,8 +466,20 @@ export class FieldHostComponent {
   /** Valor como texto, para los controles que lo esperan así. */
   readonly text = computed(() => {
     const value = this.value();
-    return typeof value === 'string' ? value : '';
+    if (typeof value !== 'string') return '';
+
+    // Una actividad guardada antes del arreglo puede traer la clave escrita.
+    return this.esConsecutivo() && value === DEF_CONSECUTIVO ? '' : value;
   });
+
+  /**
+   * El campo muestra el consecutivo de la actividad (`def` `frmConsecutive`).
+   *
+   * No se escribe: el número lo asigna el servidor. Mientras no exista se
+   * rotula «se asigna al enviar» en vez de dejar un campo vacío que invita a
+   * teclear algo (QA, 26-dic-2026).
+   */
+  readonly esConsecutivo = computed(() => this.field().def === DEF_CONSECUTIVO);
 
   /** Id de la opción elegida, en los campos de selección única. */
   readonly selectedId = computed(() => asOption(this.value())?.id ?? '');
@@ -531,7 +543,9 @@ export class FieldHostComponent {
    * Solo lectura: lo del flujo, si dijo algo —una regla que lo bloquea o lo
    * libera gana, como en el teléfono—, y si no, el `rea` del formulario.
    */
-  readonly readOnly = computed(() => this.soloLecturaDelFlujo() ?? this.field().rea === true);
+  readonly readOnly = computed(
+    () => this.esConsecutivo() || (this.soloLecturaDelFlujo() ?? this.field().rea === true),
+  );
 
   /**
    * Tipo del `<input>` para los campos de texto.

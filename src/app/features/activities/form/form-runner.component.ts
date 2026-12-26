@@ -1051,6 +1051,7 @@ export class FormRunnerComponent {
       estado: String(answer.Status ?? ''),
       estados: await this.estados.getAll(),
       creadaEn: answer.CreatedOn,
+      consecutivo: answer.Consecutive,
     });
 
     this.engine.set(engine);

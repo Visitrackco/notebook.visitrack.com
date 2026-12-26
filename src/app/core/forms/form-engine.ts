@@ -162,7 +162,19 @@ export interface FormEngineInput {
 
   /** Cuándo se creó la actividad, para «tiempo mínimo» de los flujos (18-dic-2026). */
   creadaEn?: unknown;
+
+  /**
+   * El consecutivo de la actividad, si ya lo tiene (26-dic-2026).
+   *
+   * Es lo que pone un campo con `def` `frmConsecutive`, como en la app: el
+   * número lo asigna el servidor, así que una actividad nueva no lo tiene
+   * todavía y el campo queda vacío —nunca con la clave literal—.
+   */
+  consecutivo?: unknown;
 }
+
+/** El `def` que pide el consecutivo de la actividad. */
+export const DEF_CONSECUTIVO = 'frmConsecutive';
 
 /** La fecha de creación de la actividad en milisegundos, o `null` si no se lee. */
 function fechaDeCreacion(crudo: unknown): number | null {
@@ -296,6 +308,9 @@ export class FormEngine {
 
   /** Ver `FormEngineInput.creadaEn`. En milisegundos; `null` si no se lee. */
   private creadaEn: number | null = null;
+
+  /** Ver `FormEngineInput.consecutivo`. */
+  private consecutivo = '';
 
   /**
    * El identificador de cada estado, por su nombre.
@@ -1310,6 +1325,7 @@ export class FormEngine {
     this.camposDeFuera = input.camposDeFuera ?? {};
 
     const stored = parseAnswerFields(input.answers);
+    this.consecutivo = String(input.consecutivo ?? '').trim();
     const initial = this.buildInitialValues(stored);
 
     // Formularios vinculados que una regla mostró u ocultó (el Planeador de
@@ -3146,6 +3162,14 @@ export class FormEngine {
         }
 
         if (!def || def === 'null') continue;
+
+        // El consecutivo no es un texto que se copia: es el número de la
+        // actividad, y mientras no lo tenga el campo queda vacío. Antes salía
+        // la clave «frmConsecutive» escrita en el campo (QA, 26-dic-2026).
+        if (def === DEF_CONSECUTIVO) {
+          if (this.consecutivo) values.set(field.id, this.consecutivo);
+          continue;
+        }
 
         values.set(field.id, this.defaultFor(field, def));
       }

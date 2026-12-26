@@ -546,7 +546,7 @@
         matInput
         [type]="inputType()"
         [value]="text()"
-        [placeholder]="f.pho || ''"
+        [placeholder]="esConsecutivo() ? ('campo.consecutivoAlEnviar' | t) : (f.pho || '')"
         [readonly]="readOnly()"
         [attr.min]="entrada()?.minimo ?? null"
         [attr.max]="entrada()?.maximo ?? null"

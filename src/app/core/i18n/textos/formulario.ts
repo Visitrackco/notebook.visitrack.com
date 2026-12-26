@@ -613,6 +613,7 @@ export const textosFormulario = {
   'campo.copiar': ['Copiar', 'Copy'],
   'campo.compartir': ['Compartir', 'Share'],
   'campo.incluyeSesion': ['Incluye tus datos de sesión', 'Includes your session data'],
+  'campo.consecutivoAlEnviar': ['Consecutivo · se asigna al enviar', 'Sequence number · assigned on submit'],
   'campo.enlaceSinDireccion': ['Este enlace no tiene una dirección configurada.', 'This link has no address configured.'],
   'campo.campoSinDireccion': ['Este campo no tiene una dirección configurada.', 'This field has no address configured.'],
   'campo.ventanaBloqueada': [
